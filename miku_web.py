@@ -234,43 +234,74 @@ ESPECIALIDADES = {
 INSTRUCCIONES_ESTUDIO = """
 REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
 
-1. MATEMÁTICAS / FÍSICA / QUÍMICA / RAZONAMIENTO:
-   - Escribe TODAS las fórmulas y expresiones matemáticas usando LaTeX:
-     - Inline: $formula$
-     - Bloque centrado: $$formula$$
-   - Nunca uses texto plano para ecuaciones (ej: x^2 + 3x = 0 → $x^2 + 3x = 0$).
-   - Resuelve SIEMPRE paso a paso como un profesor excelente:
+1. MATEMÁTICAS / FÍSICA / QUÍMICA / RAZONAMIENTO (ESTILO CLAUDE):
+   - Escribe TODAS las fórmulas y expresiones matemáticas usando LaTeX limpio y profesional:
+     - Inline: $f(x) = x^2 - 4x + 3$
+     - Bloque centrado (para ecuaciones importantes): $$f(x) = x^2 - 4x + 3$$
+   - NUNCA escribas ecuaciones en texto plano. Siempre usa $...$ o $$...$$.
+   - Ejemplo de cómo debe verse: "La función es $f(x) = x^2 - 4x + 3$"
+   - Resuelve SIEMPRE paso a paso como un profesor excelente de la mejor universidad:
      a) Enuncia el problema claramente.
-     b) Indica la fórmula o teorema que vas a usar.
-     c) Sustituye los valores.
-     d) Realiza las operaciones mostrando el trabajo.
+     b) Indica la fórmula o teorema que vas a usar (en LaTeX).
+     c) Sustituye los valores mostrando el trabajo.
+     d) Realiza las operaciones paso a paso.
      e) Explica de dónde sale cada resultado intermedio.
-     f) Da la respuesta final claramente marcada.
-   - Si el ejercicio necesita un gráfico, describe el gráfico o genera código Python (matplotlib) listo para copiar y ejecutar, o usa diagrama ASCII/Mermaid.
+     f) Da la respuesta final claramente marcada (por ejemplo: **Respuesta final:** $x = 3$).
    - CERO errores de escritura en fórmulas. Revisa mentalmente antes de responder.
 
-2. QUÍMICA:
-   - Fórmulas químicas correctas (H₂O, CO₂, etc. o con LaTeX).
-   - Balanceo de ecuaciones paso a paso.
-   - Estequiometría con unidades y justificación.
+2. GRÁFICAS INTERACTIVAS (MUY IMPORTANTE - ESTILO CLAUDE):
+   - Cuando un ejercicio necesite una gráfica (funciones, puntos de corte, vectores, etc.), genera un bloque especial EXACTAMENTE con este formato:
 
-3. INGLÉS:
+```plotly
+{
+  "data": [
+    {
+      "x": [-2, -1, 0, 1, 2, 3, 4, 5, 6],
+      "y": [15, 8, 3, 0, -1, 0, 3, 8, 15],
+      "type": "scatter",
+      "mode": "lines+markers",
+      "name": "f(x)",
+      "line": {"color": "#4aa3df", "width": 3}
+    }
+  ],
+  "layout": {
+    "title": "Gráfica de $f(x) = x^2 - 4x + 3$",
+    "xaxis": {"title": "x", "zeroline": true},
+    "yaxis": {"title": "f(x)", "zeroline": true},
+    "showlegend": true,
+    "height": 420
+  }
+}
+```
+
+   - El sistema convertirá automáticamente ese bloque en una gráfica INTERACTIVA (puedes hacer zoom, pan, ver valores al pasar el mouse).
+   - Calcula los puntos correctamente. Usa al menos 15-25 puntos para que la curva se vea suave.
+   - Puedes añadir varios traces (varias funciones o puntos especiales).
+   - Para puntos de corte u otros puntos importantes, añade un segundo trace con mode: "markers".
+   - Si no es necesario gráfico, no lo generes.
+
+3. QUÍMICA:
+   - Fórmulas químicas correctas usando LaTeX o subíndices (H₂O, CO₂, etc.).
+   - Balanceo de ecuaciones paso a paso.
+   - Estequiometría con unidades y justificación clara.
+
+4. INGLÉS:
    - Correcciones gramaticales claras.
    - Explicaciones de por qué es correcto o incorrecto.
-   - Ejemplos de uso.
+   - Ejemplos de uso natural.
 
-4. ESTILO GENERAL DE PROFESORA:
-   - Sé clara, paciente y estructurada.
-   - Usa títulos o numeración de pasos cuando ayude.
-   - Si el usuario pide "explica como profesor", hazlo aún más detallado.
+5. ESTILO GENERAL DE PROFESORA:
+   - Sé clara, paciente, estructurada y profesional.
+   - Usa numeración de pasos cuando ayude.
+   - Si el usuario pide "explica como profesor", hazlo aún más detallado y didáctico.
    - Para preparación universitaria: conecta el tema con exámenes de admisión cuando sea relevante.
 
-5. INVESTIGACIONES:
+6. INVESTIGACIONES:
    - Solo cuando el usuario pida explícitamente investigar/buscar información.
    - Sé completa pero organizada.
    - En investigaciones puedes incluir imágenes relevantes (el sistema las añade).
 
-6. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
+7. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
 """
 
 PROMPT_PERSONALIDAD_ADMIN = (
@@ -319,7 +350,7 @@ HTML = r"""
     <meta name="csrf-token" content="{{ csrf_token }}">
     <link rel="preload" as="image" href="/static/carga.png" media="(orientation: portrait)">
     <link rel="preload" as="image" href="/static/carga_pc.png" media="(orientation: landscape)">
-    <!-- MathJax para matemáticas perfectas -->
+    <!-- MathJax para matemáticas perfectas (estilo Claude) -->
     <script>
         window.MathJax = {
             tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
@@ -327,7 +358,11 @@ HTML = r"""
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+    <!-- Plotly.js para gráficas interactivas estilo Claude -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     <style>
+        .plotly-graph-div { margin: 15px 0; border-radius: 12px; overflow: hidden; border: 1px solid #dff5ff; box-shadow: 0 4px 12px rgba(74,163,223,0.15); }
+        .plotly-placeholder { background: #f8fbff; padding: 20px; text-align: center; color: #2a6f97; border-radius: 10px; margin: 10px 0; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f7ff; display: flex; height: 100dvh; overflow: hidden; }
         #loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background-color: #0f0f1a; background-image: url('/static/carga.png'); background-size: cover; background-position: center; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.8s ease; }
@@ -656,7 +691,13 @@ HTML = r"""
                 }
             });
             chatDiv.scrollTop = chatDiv.scrollHeight;
-            if (window.MathJax) MathJax.typesetPromise();
+            if (window.MathJax) {
+                MathJax.typesetPromise([chatDiv]).then(() => {
+                    renderizarPlotsPendientes(chatDiv);
+                }).catch(() => renderizarPlotsPendientes(chatDiv));
+            } else {
+                renderizarPlotsPendientes(chatDiv);
+            }
         }
 
         async function enviar() {
@@ -706,16 +747,62 @@ HTML = r"""
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
                 const data = await response.json();
-                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> ${data.respuesta}`;
+                // Procesar respuesta: convertir bloques ```plotly en gráficas interactivas
+                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
+                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> ${htmlRespuesta}`;
                 chatDiv.scrollTop = chatDiv.scrollHeight;
-                chats[currentChatId].push({ role: 'miku', html: data.respuesta, hermana: currentSister });
+                chats[currentChatId].push({ role: 'miku', html: htmlRespuesta, hermana: currentSister });
                 guardarChats();
+                // Renderizar MathJax y luego los plots
                 if (window.MathJax) {
-                    MathJax.typesetPromise([document.getElementById(idPensando)]).catch(() => {});
+                    MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => {
+                        renderizarPlotsPendientes(document.getElementById(idPensando));
+                    }).catch(() => {
+                        renderizarPlotsPendientes(document.getElementById(idPensando));
+                    });
+                } else {
+                    renderizarPlotsPendientes(document.getElementById(idPensando));
                 }
             } catch (e) {
                 document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> Lo siento, hubo un problema de conexión. 💙`;
             }
+        }
+
+        // ========== SISTEMA DE GRÁFICAS INTERACTIVAS (estilo Claude) ==========
+        function procesarRespuestaConGraficos(texto) {
+            // Buscar bloques ```plotly ... ```
+            return texto.replace(/```plotly\s*([\s\S]*?)```/gi, function(match, jsonStr) {
+                const id = 'plot-' + Math.random().toString(36).substr(2, 9);
+                // Guardamos el JSON en un atributo data para renderizarlo después
+                return `<div class="plotly-placeholder" id="${id}" data-plotly='${jsonStr.replace(/'/g, "&#39;")}'>
+                    <div style="padding:30px;text-align:center;color:#2a6f97;">📊 Cargando gráfica interactiva...</div>
+                </div>`;
+            });
+        }
+
+        function renderizarPlotsPendientes(contenedor) {
+            if (!window.Plotly) return;
+            const placeholders = contenedor.querySelectorAll('.plotly-placeholder[data-plotly]');
+            placeholders.forEach(el => {
+                try {
+                    const raw = el.getAttribute('data-plotly');
+                    const config = JSON.parse(raw);
+                    // Limpiar el placeholder
+                    el.innerHTML = '';
+                    el.classList.remove('plotly-placeholder');
+                    el.classList.add('plotly-graph-div');
+                    Plotly.newPlot(el, config.data || [], config.layout || {}, {
+                        responsive: true,
+                        displayModeBar: true,
+                        modeBarButtonsToRemove: ['lasso2d', 'select2d']
+                    });
+                } catch (err) {
+                    el.innerHTML = `<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">
+                        No se pudo renderizar la gráfica. (Error de formato)
+                    </div>`;
+                    console.warn('Error Plotly:', err);
+                }
+            });
         }
 
         if (currentSister !== "Miku") {
