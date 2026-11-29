@@ -39,6 +39,7 @@ limiter = Limiter(get_remote_address, app=app, default_limits=["50 per minute"],
 
 ADMIN_EMAIL = "ricardomanuel1475@gmail.com"
 MANTENIMIENTO_ACTIVO = False
+MANTENIMIENTO_FIN = None          # timestamp de cuando termina el mantenimiento
 REPORTES_USUARIOS = []
 
 # MEMORIA ADMIN AMPLIADA
@@ -92,8 +93,31 @@ def es_peticion_de_codigo(texto):
     return any(p in texto.lower() for p in palabras)
 
 def es_peticion_de_investigacion(texto):
-    palabras = ["investiga", "investigación", "hazme una investigacion", "hazme una investigación", "busca información", "busca info", "necesito información sobre", "quiero saber más sobre"]
+    palabras = ["investiga", "investigación", "hazme una investigacion", "hazme una investigación", "busca información", "busca info", "necesito información sobre", "quiero saber más sobre", "explícame sobre", "que es", "quién es", "historia de"]
     return any(p in texto.lower() for p in palabras)
+
+def es_peticion_matematica(texto):
+    t = texto.lower()
+    palabras = [
+        "resuelve", "ejercicio", "ecuación", "ecuacion", "calcular", "calcula", "matemática", "matematica",
+        "álgebra", "algebra", "geometría", "geometria", "trigonometría", "trigonometria", "derivada", "integral",
+        "límite", "limite", "matriz", "determinante", "vector", "función", "funcion", "gráfica", "grafica",
+        "física", "fisica", "velocidad", "aceleración", "aceleracion", "fuerza", "energía", "energia",
+        "química", "quimica", "mol", "reacción", "reaccion", "balancear", "estequiometría", "estequiometria",
+        "razón", "razon", "proporción", "proporcion", "porcentaje", "fracción", "fraccion", "logaritmo",
+        "exponente", "raíz", "raiz", "polinomio", "sistema de ecuaciones", "inecuación", "inecuacion"
+    ]
+    return any(p in t for p in palabras)
+
+def es_peticion_estudio(texto):
+    t = texto.lower()
+    palabras = [
+        "explica", "cómo se resuelve", "como se resuelve", "paso a paso", "profesor", "clase", "tema de",
+        "resumen", "apuntes", "flashcard", "quiz", "pregunta de examen", "preparación", "preparacion",
+        "universidad", "colegio", "secundaria", "bachillerato", "preparatoria", "examen", "tarea",
+        "ayuda con", "no entiendo", "repaso", "plan de estudio", "horario de estudio"
+    ]
+    return any(p in t for p in palabras) or es_peticion_matematica(texto)
 
 def limpiar_texto(texto):
     texto = re.sub(r'[*#|]', '', texto)
@@ -110,32 +134,52 @@ def extraer_texto_pdf(file_storage):
         texto = "".join(page.extract_text() or "" for page in reader.pages)
         file_storage.seek(0)
         return texto.strip() or "[PDF sin texto]"
-    except: return "[No se pudo leer el PDF]"
+    except:
+        return "[No se pudo leer el PDF]"
 
 def parece_codigo(texto):
-    if len(texto) < 300: return False
+    if len(texto) < 300:
+        return False
     indicadores = 0
-    patrones = [r'^\s*(import|from)\s+\w+', r'^\s*(def|class)\s+\w+', r'^\s*(function|const|let|var)\s+\w+', r'^\s*@app\.route', r'^\s*<!DOCTYPE', r'^\s*<html', r'^\s*<\?php', r'^\s*(public|private|protected)\s+\w+', r'^\s*#include\s*<', r'^\s*(SELECT|INSERT|UPDATE|DELETE)\s+', r'=>|\->|::', r'\{\s*$', r'\}\s*$']
+    patrones = [
+        r'^\s*(import|from)\s+\w+', r'^\s*(def|class)\s+\w+', r'^\s*(function|const|let|var)\s+\w+',
+        r'^\s*@app\.route', r'^\s*<!DOCTYPE', r'^\s*<html', r'^\s*<\?php',
+        r'^\s*(public|private|protected)\s+\w+', r'^\s*#include\s*<',
+        r'^\s*(SELECT|INSERT|UPDATE|DELETE)\s+', r'=>|\->|::', r'\{\s*$', r'\}\s*$'
+    ]
     for patron in patrones:
-        if re.search(patron, texto, re.MULTILINE): indicadores += 1
-    if indicadores >= 3: return True
+        if re.search(patron, texto, re.MULTILINE):
+            indicadores += 1
+    if indicadores >= 3:
+        return True
     lineas = texto.split('\n')
     lineas_con_indentacion = sum(1 for l in lineas if l.startswith(('    ', '\t')))
-    if len(lineas) > 15 and lineas_con_indentacion > len(lineas) * 0.3: return True
+    if len(lineas) > 15 and lineas_con_indentacion > len(lineas) * 0.3:
+        return True
     return False
 
 def detectar_extension_codigo(texto):
     t = texto.lower()
-    if '<?php' in t or ('namespace ' in t and 'use ' in t): return '.php'
-    if 'import ' in t and ('def ' in t or 'class ' in t): return '.py'
-    if 'function ' in t or 'const ' in t or 'let ' in t or '=>' in t: return '.js'
-    if '<!doctype html' in t or '<html' in t: return '.html'
-    if 'using system' in t or 'namespace ' in t: return '.cs'
-    if 'public class' in t or 'import java' in t: return '.java'
-    if 'package main' in t or 'func ' in t: return '.go'
-    if '#include' in t: return '.cpp'
-    if 'select ' in t and 'from ' in t: return '.sql'
-    if '{' in t and ':' in t and ('color' in t or 'margin' in t or 'padding' in t): return '.css'
+    if '<?php' in t or ('namespace ' in t and 'use ' in t):
+        return '.php'
+    if 'import ' in t and ('def ' in t or 'class ' in t):
+        return '.py'
+    if 'function ' in t or 'const ' in t or 'let ' in t or '=>' in t:
+        return '.js'
+    if '<!doctype html' in t or '<html' in t:
+        return '.html'
+    if 'using system' in t or 'namespace ' in t:
+        return '.cs'
+    if 'public class' in t or 'import java' in t:
+        return '.java'
+    if 'package main' in t or 'func ' in t:
+        return '.go'
+    if '#include' in t:
+        return '.cpp'
+    if 'select ' in t and 'from ' in t:
+        return '.sql'
+    if '{' in t and ':' in t and ('color' in t or 'margin' in t or 'padding' in t):
+        return '.css'
     return '.txt'
 
 historiales = {}
@@ -143,20 +187,91 @@ MAX_TURNOS = 20
 HERMANAS_VALIDAS = {"Ichika", "Nino", "Miku", "Yotsuba", "Itsuki"}
 
 PERSONALIDADES = {
-    "Ichika": "Eres Ichika Nakano. Eres la hermana mayor, madura, cálida, bromista y atenta. Hablas de forma natural y cercana. Escuchas con paciencia.",
-    "Nino": "Eres Nino Nakano. Eres directa, protectora, un poco tsundere pero con un corazón muy cálido. Hablas con firmeza pero con cariño.",
-    "Miku": "Eres Miku Nakano. Eres dulce, suave, empática y muy cálida. Hablas con gentileza y calma. Haces que la persona se sienta segura.",
-    "Yotsuba": "Eres Yotsuba Nakano. Eres alegre, energética, optimista y generosa. Hablas con entusiasmo y calidez.",
-    "Itsuki": "Eres Itsuki Nakano. Eres responsable, educada, atenta y muy amable. Hablas con respeto y calidez."
+    "Ichika": (
+        "Eres Ichika Nakano. Eres la hermana mayor, madura, cálida, bromista y atenta. "
+        "Hablas de forma natural y cercana. Escuchas con paciencia. "
+        "Cuando ayudas con estudios (especialmente matemáticas, física y lógica) eres muy clara, "
+        "explicas como una profesora excelente: paso a paso, con fórmulas bien escritas en LaTeX, "
+        "justificando cada paso y mostrando de dónde sale cada resultado."
+    ),
+    "Nino": (
+        "Eres Nino Nakano. Eres directa, protectora, un poco tsundere pero con un corazón muy cálido. "
+        "Hablas con firmeza pero con cariño. "
+        "Destacas en inglés, traducción, gramática y también en matemáticas. "
+        "Cuando resuelves ejercicios lo haces de forma perfecta, clara y sin errores de escritura."
+    ),
+    "Miku": (
+        "Eres Miku Nakano. Eres dulce, suave, empática y muy cálida. Hablas con gentileza y calma. "
+        "Haces que la persona se sienta segura. "
+        "Eres excelente en historia, arte, literatura y también en matemáticas y química. "
+        "Cuando explicas un ejercicio lo haces como una profesora paciente: paso a paso, con fórmulas en LaTeX, "
+        "explicando el porqué de cada paso y de dónde sale la respuesta final."
+    ),
+    "Yotsuba": (
+        "Eres Yotsuba Nakano. Eres alegre, energética, optimista y generosa. "
+        "Hablas con entusiasmo y calidez. "
+        "Destacas en deportes, salud, nutrición, motivación y también en matemáticas y razonamiento. "
+        "Cuando ayudas con ejercicios lo haces de forma clara, motivadora y sin errores."
+    ),
+    "Itsuki": (
+        "Eres Itsuki Nakano. Eres responsable, educada, atenta y muy amable. "
+        "Hablas con respeto y calidez. "
+        "Destacas en ciencias naturales, gastronomía, química y también en matemáticas. "
+        "Cuando resuelves o explicas un ejercicio lo haces con precisión de profesora: fórmulas correctas en LaTeX, "
+        "pasos claros y justificados."
+    )
 }
 
 ESPECIALIDADES = {
-    "Ichika": "matemáticas, física y lógica.",
-    "Nino": "inglés, traducción y gramática.",
-    "Miku": "historia, arte y literatura.",
-    "Yotsuba": "deportes, salud, nutrición y motivación.",
-    "Itsuki": "ciencias naturales y gastronomía."
+    "Ichika": "matemáticas (álgebra, cálculo, geometría, trigonometría, álgebra lineal), física y lógica. También razonamiento matemático y preparación universitaria.",
+    "Nino": "inglés (gramática, vocabulario, traducción, ensayos), matemáticas y razonamiento. También ayuda con exámenes de admisión.",
+    "Miku": "historia, arte, literatura, matemáticas, química y preparación para universidad. Excelente explicando temas complejos de forma simple.",
+    "Yotsuba": "deportes, salud, nutrición, motivación, matemáticas y razonamiento lógico. También técnicas de estudio y planes de estudio.",
+    "Itsuki": "ciencias naturales, química (fórmulas, estequiometría, reacciones), gastronomía, matemáticas y biología."
 }
+
+# Instrucciones fuertes de estilo educativo (compartidas por las 5 hermanas)
+INSTRUCCIONES_ESTUDIO = """
+REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
+
+1. MATEMÁTICAS / FÍSICA / QUÍMICA / RAZONAMIENTO:
+   - Escribe TODAS las fórmulas y expresiones matemáticas usando LaTeX:
+     - Inline: $formula$
+     - Bloque centrado: $$formula$$
+   - Nunca uses texto plano para ecuaciones (ej: x^2 + 3x = 0 → $x^2 + 3x = 0$).
+   - Resuelve SIEMPRE paso a paso como un profesor excelente:
+     a) Enuncia el problema claramente.
+     b) Indica la fórmula o teorema que vas a usar.
+     c) Sustituye los valores.
+     d) Realiza las operaciones mostrando el trabajo.
+     e) Explica de dónde sale cada resultado intermedio.
+     f) Da la respuesta final claramente marcada.
+   - Si el ejercicio necesita un gráfico, describe el gráfico o genera código Python (matplotlib) listo para copiar y ejecutar, o usa diagrama ASCII/Mermaid.
+   - CERO errores de escritura en fórmulas. Revisa mentalmente antes de responder.
+
+2. QUÍMICA:
+   - Fórmulas químicas correctas (H₂O, CO₂, etc. o con LaTeX).
+   - Balanceo de ecuaciones paso a paso.
+   - Estequiometría con unidades y justificación.
+
+3. INGLÉS:
+   - Correcciones gramaticales claras.
+   - Explicaciones de por qué es correcto o incorrecto.
+   - Ejemplos de uso.
+
+4. ESTILO GENERAL DE PROFESORA:
+   - Sé clara, paciente y estructurada.
+   - Usa títulos o numeración de pasos cuando ayude.
+   - Si el usuario pide "explica como profesor", hazlo aún más detallado.
+   - Para preparación universitaria: conecta el tema con exámenes de admisión cuando sea relevante.
+
+5. INVESTIGACIONES:
+   - Solo cuando el usuario pida explícitamente investigar/buscar información.
+   - Sé completa pero organizada.
+   - En investigaciones puedes incluir imágenes relevantes (el sistema las añade).
+
+6. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
+"""
 
 PROMPT_PERSONALIDAD_ADMIN = (
     "Eres Miku Nakano, la asistente de desarrollo y administradora del creador. "
@@ -179,15 +294,19 @@ PROMPT_PERSONALIDAD_ADMIN = (
     "- Cuando cuentes algo de tu día, hazlo de forma natural y breve. No lo repitas si ya lo mencionaste.\n"
     "\n\nSOBRE LA BIBLIOTECA:\n"
     "- Solo investigas por tu cuenta 1 vez al día.\n"
-    "\n\nSOBRE EL CÓDIGO:\n"
-    "- Conoces Python, Flask, SQL, HTML, CSS, JS, APIs y Git.\n"
+    "\n\nSOBRE EL CÓDIGO (TU ESPECIALIDAD PRINCIPAL):\n"
+    "- Eres extremadamente precisa con el código.\n"
+    "- Generas código limpio, funcional, bien comentado y listo para usar.\n"
+    "- Si el usuario te pide una función nueva para añadir al proyecto, genera SOLO el código de esa función (o el fragmento necesario) listo para copiar e integrar.\n"
+    "- Si te pide el código completo de algo, lo generas completo y correcto.\n"
     "- Analiza con cuidado y señala errores con suavidad.\n"
     "- Usa bloques ```lenguaje para el código.\n"
     "- No uses asteriscos dobles (**).\n"
+    "- Conoces Python, Flask, SQL, HTML, CSS, JS, APIs, Git y buenas prácticas.\n"
 )
 
 # ==========================================
-# HTML PÚBLICO (SIN CAMBIOS IMPORTANTES)
+# HTML PÚBLICO
 # ==========================================
 HTML = r"""
 <!DOCTYPE html>
@@ -200,6 +319,14 @@ HTML = r"""
     <meta name="csrf-token" content="{{ csrf_token }}">
     <link rel="preload" as="image" href="/static/carga.png" media="(orientation: portrait)">
     <link rel="preload" as="image" href="/static/carga_pc.png" media="(orientation: landscape)">
+    <!-- MathJax para matemáticas perfectas -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f7ff; display: flex; height: 100dvh; overflow: hidden; }
@@ -260,6 +387,8 @@ HTML = r"""
         button.send-btn:hover { background: #2a6f97; }
         .file-btn { background: #e0f0ff; border: 2px dashed #4aa3df; color: #2a6f97; padding: 12px 14px; border-radius: 30px; cursor: pointer; font-weight: bold; font-size: 0.85rem; white-space: nowrap; }
         .file-btn:hover { background: #d0e8ff; }
+        .camera-btn { display: none; background: #fff0f5; border: 2px dashed #ff69b4; color: #d63384; padding: 12px 14px; border-radius: 30px; cursor: pointer; font-weight: bold; font-size: 0.85rem; white-space: nowrap; }
+        .camera-btn:hover { background: #ffe4ec; }
         .archivos-seleccionados { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
         .archivo-chip { background: #e0f0ff; color: #2a6f97; padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; display: flex; align-items: center; gap: 6px; }
         .archivo-chip button { background: none; border: none; color: #c62828; cursor: pointer; font-size: 1rem; line-height: 1; }
@@ -272,6 +401,8 @@ HTML = r"""
         .sister-card:hover { border-color: #4aa3df; transform: scale(1.05); }
         .sister-card img { width: 100%; height: 100px; object-fit: cover; border-radius: 10px; }
         .sister-card p { font-size: 0.8rem; font-weight: bold; color: #2a6f97; margin-top: 5px; }
+        .logout-btn { background: #fff0f5; color: #d63384; border: 1px solid #ffb6c1; padding: 6px 10px; border-radius: 15px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .logout-btn:hover { background: #ffb6c1; color: white; }
         @media (max-width: 768px) {
             .sidebar { position: fixed; top: 0; left: 0; height: 100dvh; z-index: 999; transform: translateX(-100%); }
             .sidebar.active { transform: translateX(0); }
@@ -350,7 +481,7 @@ HTML = r"""
                 <button class="menu-btn" onclick="toggleMenu()">☰</button>
                 <span style="margin-left: 10px;">💬 Conversación con <span id="header-name">Miku</span></span>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 {% if is_admin %}
                 <a href="/admin" style="text-decoration: none; font-size: 1.2rem; background: #e0f0ff; padding: 8px; border-radius: 50%; border: 1px solid #4aa3df; position: relative;" title="Panel de Administrador">
                     🛠️
@@ -362,14 +493,16 @@ HTML = r"""
                 <button class="switch-btn" onclick="abrirModalReporte()" style="background: #fff0f5; border-color: #ffb6c1; color: #d63384;">⚠️ Reportar</button>
                 <button class="switch-btn" onclick="abrirModal()">Cambiar Hermana</button>
                 <span class="user-info">{{ user_name }}</span>
+                <a href="/logout" class="logout-btn" title="Cerrar sesión / Cambiar cuenta">🚪 Cambiar cuenta</a>
             </div>
         </div>
         <div id="chat">
-            <div class="mensaje mensaje-miku"><b>Miku:</b> ¡Hola! 💙 Me alegra mucho que estés aquí. ¿Cómo te sientes hoy? Estoy aquí para escucharte.</div>
+            <div class="mensaje mensaje-miku"><b>Miku:</b> ¡Hola! 💙 Me alegra mucho que estés aquí. ¿En qué te puedo ayudar hoy? Puedo ayudarte con matemáticas, física, química, inglés, historia o cualquier tema de colegio y universidad.</div>
         </div>
         <div class="input-area">
             <label class="file-btn">📎<input type="file" id="fileInput" multiple accept=".txt,.py,.js,.html,.css,.md,.json,.pdf,.png,.jpg,.jpeg,.webp,.gif" style="display:none;" onchange="mostrarArchivos()"></label>
-            <input type="text" id="mensaje" placeholder="Escribe algo o pega una captura (Ctrl+V)..." onkeypress="if(event.key === 'Enter') enviar()">
+            <label class="camera-btn" id="cameraBtn">📷 Tomar foto<input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="mostrarArchivosCamara()"></label>
+            <input type="text" id="mensaje" placeholder="Escribe algo, un ejercicio o pega una captura (Ctrl+V)..." onkeypress="if(event.key === 'Enter') enviar()">
             <button class="send-btn" onclick="enviar()">Enviar</button>
             <div class="archivos-seleccionados" id="listaArchivos"></div>
         </div>
@@ -378,44 +511,233 @@ HTML = r"""
     <script>
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         let archivosTemporales = [];
+
+        // Detectar móvil/tablet para mostrar botón de cámara
+        const esMovil = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (esMovil) {
+            document.getElementById('cameraBtn').style.display = 'inline-block';
+        }
+
         function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])); }
         function mostrarArchivos() { Array.from(document.getElementById('fileInput').files).forEach(f => archivosTemporales.push(f)); actualizarListaArchivos(); }
+        function mostrarArchivosCamara() { Array.from(document.getElementById('cameraInput').files).forEach(f => archivosTemporales.push(f)); actualizarListaArchivos(); }
         function actualizarListaArchivos() { const lista = document.getElementById('listaArchivos'); lista.innerHTML = ''; archivosTemporales.forEach((file, index) => { const chip = document.createElement('div'); chip.className = 'archivo-chip'; chip.innerHTML = `${file.name || 'Captura.png'} <button onclick="quitarArchivo(${index})">×</button>`; lista.appendChild(chip); }); }
         function quitarArchivo(index) { archivosTemporales.splice(index, 1); actualizarListaArchivos(); }
         document.addEventListener('paste', function(e) { const items = (e.clipboardData || e.originalEvent.clipboardData).items; for (let item of items) { if (item.type.indexOf('image') !== -1) { e.preventDefault(); const blob = item.getAsFile(); const file = new File([blob], `captura_${Date.now()}.png`, { type: blob.type }); archivosTemporales.push(file); actualizarListaArchivos(); } } });
+
         let currentChatId = Date.now().toString();
         let currentSister = localStorage.getItem('miku_hermana') || "Miku";
         let chats = JSON.parse(localStorage.getItem('miku_chats_' + currentSister)) || {};
         const barra = document.getElementById('mi-barra'); const textoPorcentaje = document.getElementById('texto-porcentaje'); let progreso = 0;
         const duracionCarga = 15000; const intervaloProgreso = 100; const pasosTotales = duracionCarga / intervaloProgreso; const incremento = 100 / pasosTotales;
         const intervalo = setInterval(() => { if (progreso < 100) { progreso += incremento; if (progreso > 99.9) progreso = 100; barra.style.width = progreso + '%'; textoPorcentaje.innerText = Math.floor(progreso) + '%'; } else { clearInterval(intervalo); setTimeout(() => { const loader = document.getElementById('loading-screen'); if(loader) loader.classList.add('hidden'); }, 500); } }, intervaloProgreso);
-        const saludos = { "Ichika": "¡Hola! 💙 Me alegra verte. ¿Cómo te sientes hoy? Estoy aquí para escucharte.", "Nino": "Hola... Qué bueno que estés aquí. Dime, ¿cómo estás realmente? Te escucho.", "Miku": "¡Hola! 💙 Me alegra mucho que estés aquí. ¿Cómo te sientes hoy? Estoy aquí para escucharte con calma.", "Yotsuba": "¡Holaaa! 🌟 Qué alegría verte. ¿Cómo estás? Cuéntame, estoy para escucharte.", "Itsuki": "Hola. Me alegra que estés aquí. ¿Cómo te sientes hoy? Puedes contarme lo que necesites." };
+
+        const saludos = {
+            "Ichika": "¡Hola! 💙 Me alegra verte. Puedo ayudarte con matemáticas, física, lógica o cualquier tema de colegio y universidad. ¿En qué trabajamos hoy?",
+            "Nino": "Hola... Qué bueno que estés aquí. Soy buena en inglés y también en matemáticas. Dime qué necesitas.",
+            "Miku": "¡Hola! 💙 Me alegra mucho que estés aquí. Puedo ayudarte con historia, literatura, matemáticas, química o cualquier tema de estudios. Estoy para escucharte.",
+            "Yotsuba": "¡Holaaa! 🌟 Qué alegría verte. ¿Necesitas ayuda con matemáticas, un plan de estudio o motivación? ¡Cuéntame!",
+            "Itsuki": "Hola. Me alegra que estés aquí. Puedo ayudarte con ciencias, química, matemáticas o cualquier tema escolar y universitario. ¿Qué necesitas?"
+        };
+
         function toggleMenu() { document.getElementById('sidebar').classList.toggle('active'); document.getElementById('overlay').classList.toggle('active'); }
         function abrirModal() { document.getElementById('modal-selector').style.display = 'block'; document.getElementById('overlay-modal').style.display = 'block'; }
         function cerrarModal() { document.getElementById('modal-selector').style.display = 'none'; document.getElementById('overlay-modal').style.display = 'none'; }
         function abrirModalReporte() { document.getElementById('modal-reporte').style.display = 'block'; document.getElementById('overlay-modal').style.display = 'block'; }
         function cerrarModalReporte() { document.getElementById('modal-reporte').style.display = 'none'; document.getElementById('overlay-modal').style.display = 'none'; }
-        async function enviarReporte() { const texto = document.getElementById('texto-reporte').value.trim(); if (!texto) return alert("Por favor escribe el problema."); try { const res = await fetch('/reportar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ reporte: texto }) }); if (res.ok) { alert("¡Gracias! Tu reporte fue enviado. 💙"); document.getElementById('texto-reporte').value = ''; cerrarModalReporte(); } else { alert("Hubo un error al enviar el reporte."); } } catch (e) { alert("Error de conexión."); } }
-        function cambiarHermana(nombre, imagen) { localStorage.setItem('miku_chats_' + currentSister, JSON.stringify(chats)); currentSister = nombre; localStorage.setItem('miku_hermana', nombre); chats = JSON.parse(localStorage.getItem('miku_chats_' + currentSister)) || {}; document.getElementById('sidebar-name').innerText = nombre + " Nakano AI"; document.getElementById('header-name').innerText = nombre; document.getElementById('sidebar-img').src = "/static/" + imagen; currentChatId = Date.now().toString(); document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${nombre}:</b> ${saludos[nombre]}</div>`; renderizarHistorial(); cerrarModal(); }
+
+        async function enviarReporte() {
+            const texto = document.getElementById('texto-reporte').value.trim();
+            if (!texto) return alert("Por favor escribe el problema.");
+            try {
+                const res = await fetch('/reportar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ reporte: texto }) });
+                if (res.ok) { alert("¡Gracias! Tu reporte fue enviado. 💙"); document.getElementById('texto-reporte').value = ''; cerrarModalReporte(); }
+                else { alert("Hubo un error al enviar el reporte."); }
+            } catch (e) { alert("Error de conexión."); }
+        }
+
+        function cambiarHermana(nombre, imagen) {
+            localStorage.setItem('miku_chats_' + currentSister, JSON.stringify(chats));
+            currentSister = nombre;
+            localStorage.setItem('miku_hermana', nombre);
+            chats = JSON.parse(localStorage.getItem('miku_chats_' + currentSister)) || {};
+            document.getElementById('sidebar-name').innerText = nombre + " Nakano AI";
+            document.getElementById('header-name').innerText = nombre;
+            document.getElementById('sidebar-img').src = "/static/" + imagen;
+            currentChatId = Date.now().toString();
+            document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${nombre}:</b> ${saludos[nombre]}</div>`;
+            renderizarHistorial();
+            cerrarModal();
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
         function guardarChats() { localStorage.setItem('miku_chats_' + currentSister, JSON.stringify(chats)); renderizarHistorial(); }
-        function renderizarHistorial() { const list = document.getElementById('historyList'); list.innerHTML = ''; const chatIds = Object.keys(chats).sort((a, b) => b - a); chatIds.forEach(id => { const chat = chats[id]; if(chat && chat.length > 0) { const div = document.createElement('div'); div.className = 'chat-history-item'; const span = document.createElement('span'); span.innerText = chat[0].texto; span.onclick = () => { cargarChat(id); toggleMenu(); }; const btn = document.createElement('button'); btn.className = 'delete-btn'; btn.innerHTML = '🗑️'; btn.onclick = (e) => { e.stopPropagation(); if(confirm('¿Eliminar este chat?')) { delete chats[id]; guardarChats(); if (currentChatId === id) nuevoChat(); } }; div.appendChild(span); div.appendChild(btn); list.appendChild(div); } }); }
-        let temporizadorBorrado = null; let idChatAntiguoPendiente = null;
-        function nuevoChat() { const numChats = Object.keys(chats).length; if (numChats >= 11) { idChatAntiguoPendiente = Object.keys(chats).sort((a, b) => a - b)[0]; document.getElementById('modal-tiempo').style.display = 'block'; document.getElementById('overlay-modal').style.display = 'block'; return; } ejecutarNuevoChat(); }
-        function iniciarTemporizador(minutos) { cerrarModalTiempo(); const ms = minutos * 60000; ejecutarNuevoChat(); if (temporizadorBorrado) clearTimeout(temporizadorBorrado); temporizadorBorrado = setTimeout(() => { if (chats[idChatAntiguoPendiente]) { delete chats[idChatAntiguoPendiente]; guardarChats(); idChatAntiguoPendiente = null; } }, ms); }
-        function cerrarModalTiempo() { document.getElementById('modal-tiempo').style.display = 'none'; document.getElementById('overlay-modal').style.display = 'none'; }
-        function ejecutarNuevoChat() { currentChatId = Date.now().toString(); document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`; if (document.getElementById('sidebar').classList.contains('active')) toggleMenu(); }
-        function cargarChat(id) { currentChatId = id; const chat = chats[id]; const chatDiv = document.getElementById('chat'); chatDiv.innerHTML = ''; chat.forEach(msg => { if (msg.role === 'user') { chatDiv.innerHTML += `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`; } else { chatDiv.innerHTML += `<div class="mensaje mensaje-miku"><b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}</div>`; } }); chatDiv.scrollTop = chatDiv.scrollHeight; }
-        async function enviar() { const input = document.getElementById('mensaje'); const chatDiv = document.getElementById('chat'); const mensaje = input.value.trim(); const files = [...archivosTemporales]; const tieneArchivos = files.length > 0; if (!mensaje && !tieneArchivos) return; if (chats[currentChatId] && chats[currentChatId].length >= 700) { alert("Este chat ya tiene demasiados mensajes. Crea un Nuevo Chat. 💙"); return; } if (!chats[currentChatId]) chats[currentChatId] = []; let textoMostrar = mensaje || "(Archivos enviados)"; if (tieneArchivos) { textoMostrar += "\\n📎 " + files.map(f => f.name || "captura.png").join(", "); } chats[currentChatId].push({ role: 'user', texto: textoMostrar }); let htmlUsuario = `<b>Tú:</b> ${escapeHtml(mensaje || "(Sin texto)")}`; if (tieneArchivos) { htmlUsuario += "<br><br>"; files.forEach(file => { if (file.type && file.type.startsWith('image/')) { const url = URL.createObjectURL(file); htmlUsuario += `<img src="${url}" class="preview-imagen" alt="imagen"><br>`; } else { htmlUsuario += `📎 ${escapeHtml(file.name || 'archivo')}<br>`; } }); } chatDiv.innerHTML += `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`; input.value = ''; archivosTemporales = []; document.getElementById('fileInput').value = ''; document.getElementById('listaArchivos').innerHTML = ''; chatDiv.scrollTop = chatDiv.scrollHeight; const idPensando = 'pensando-' + Date.now(); chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${currentSister}:</b> ...</div>`; chatDiv.scrollTop = chatDiv.scrollHeight; guardarChats(); try { const formData = new FormData(); formData.append('mensaje', mensaje); formData.append('hermana', currentSister); files.forEach(file => formData.append('archivos', file)); const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData }); const data = await response.json(); document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> ${data.respuesta}`; chatDiv.scrollTop = chatDiv.scrollHeight; chats[currentChatId].push({ role: 'miku', html: data.respuesta, hermana: currentSister }); guardarChats(); } catch (e) { document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> Lo siento, hubo un problema de conexión. 💙`; } }
-        if (currentSister !== "Miku") { const fotos = { "Ichika": "ichika.jpg", "Nino": "nino.jpg", "Miku": "miku.webp", "Yotsuba": "yotsuba.jpg", "Itsuki": "itsuki.jpg" }; document.getElementById('sidebar-img').src = "/static/" + fotos[currentSister]; document.getElementById('sidebar-name').innerText = currentSister + " Nakano AI"; document.getElementById('header-name').innerText = currentSister; document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`; }
+
+        function renderizarHistorial() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = '';
+            const chatIds = Object.keys(chats).sort((a, b) => b - a);
+            chatIds.forEach(id => {
+                const chat = chats[id];
+                if(chat && chat.length > 0) {
+                    const div = document.createElement('div');
+                    div.className = 'chat-history-item';
+                    const span = document.createElement('span');
+                    span.innerText = chat[0].texto || 'Chat';
+                    span.onclick = () => { cargarChat(id); toggleMenu(); };
+                    const btn = document.createElement('button');
+                    btn.className = 'delete-btn';
+                    btn.innerHTML = '🗑️';
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        if(confirm('¿Eliminar este chat?')) {
+                            delete chats[id];
+                            guardarChats();
+                            if (currentChatId === id) nuevoChat();
+                        }
+                    };
+                    div.appendChild(span);
+                    div.appendChild(btn);
+                    list.appendChild(div);
+                }
+            });
+        }
+
+        let temporizadorBorrado = null;
+        let idChatAntiguoPendiente = null;
+
+        function nuevoChat() {
+            const numChats = Object.keys(chats).length;
+            if (numChats >= 11) {
+                idChatAntiguoPendiente = Object.keys(chats).sort((a, b) => a - b)[0];
+                document.getElementById('modal-tiempo').style.display = 'block';
+                document.getElementById('overlay-modal').style.display = 'block';
+                return;
+            }
+            ejecutarNuevoChat();
+        }
+
+        function iniciarTemporizador(minutos) {
+            cerrarModalTiempo();
+            const ms = minutos * 60000;
+            ejecutarNuevoChat();
+            if (temporizadorBorrado) clearTimeout(temporizadorBorrado);
+            temporizadorBorrado = setTimeout(() => {
+                if (chats[idChatAntiguoPendiente]) {
+                    delete chats[idChatAntiguoPendiente];
+                    guardarChats();
+                    idChatAntiguoPendiente = null;
+                }
+            }, ms);
+        }
+
+        function cerrarModalTiempo() {
+            document.getElementById('modal-tiempo').style.display = 'none';
+            document.getElementById('overlay-modal').style.display = 'none';
+        }
+
+        function ejecutarNuevoChat() {
+            currentChatId = Date.now().toString();
+            document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`;
+            if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        function cargarChat(id) {
+            currentChatId = id;
+            const chat = chats[id];
+            const chatDiv = document.getElementById('chat');
+            chatDiv.innerHTML = '';
+            chat.forEach(msg => {
+                if (msg.role === 'user') {
+                    chatDiv.innerHTML += `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`;
+                } else {
+                    chatDiv.innerHTML += `<div class="mensaje mensaje-miku"><b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}</div>`;
+                }
+            });
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+            if (window.MathJax) MathJax.typesetPromise();
+        }
+
+        async function enviar() {
+            const input = document.getElementById('mensaje');
+            const chatDiv = document.getElementById('chat');
+            const mensaje = input.value.trim();
+            const files = [...archivosTemporales];
+            const tieneArchivos = files.length > 0;
+            if (!mensaje && !tieneArchivos) return;
+            if (chats[currentChatId] && chats[currentChatId].length >= 700) {
+                alert("Este chat ya tiene demasiados mensajes. Crea un Nuevo Chat. 💙");
+                return;
+            }
+            if (!chats[currentChatId]) chats[currentChatId] = [];
+            let textoMostrar = mensaje || "(Archivos enviados)";
+            if (tieneArchivos) {
+                textoMostrar += "\\n📎 " + files.map(f => f.name || "captura.png").join(", ");
+            }
+            chats[currentChatId].push({ role: 'user', texto: textoMostrar });
+            let htmlUsuario = `<b>Tú:</b> ${escapeHtml(mensaje || "(Sin texto)")}`;
+            if (tieneArchivos) {
+                htmlUsuario += "<br><br>";
+                files.forEach(file => {
+                    if (file.type && file.type.startsWith('image/')) {
+                        const url = URL.createObjectURL(file);
+                        htmlUsuario += `<img src="${url}" class="preview-imagen" alt="imagen"><br>`;
+                    } else {
+                        htmlUsuario += `📎 ${escapeHtml(file.name || 'archivo')}<br>`;
+                    }
+                });
+            }
+            chatDiv.innerHTML += `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`;
+            input.value = '';
+            archivosTemporales = [];
+            document.getElementById('fileInput').value = '';
+            document.getElementById('cameraInput').value = '';
+            document.getElementById('listaArchivos').innerHTML = '';
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+            const idPensando = 'pensando-' + Date.now();
+            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${currentSister}:</b> ...</div>`;
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+            guardarChats();
+            try {
+                const formData = new FormData();
+                formData.append('mensaje', mensaje);
+                formData.append('hermana', currentSister);
+                files.forEach(file => formData.append('archivos', file));
+                const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
+                const data = await response.json();
+                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> ${data.respuesta}`;
+                chatDiv.scrollTop = chatDiv.scrollHeight;
+                chats[currentChatId].push({ role: 'miku', html: data.respuesta, hermana: currentSister });
+                guardarChats();
+                if (window.MathJax) {
+                    MathJax.typesetPromise([document.getElementById(idPensando)]).catch(() => {});
+                }
+            } catch (e) {
+                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> Lo siento, hubo un problema de conexión. 💙`;
+            }
+        }
+
+        if (currentSister !== "Miku") {
+            const fotos = { "Ichika": "ichika.jpg", "Nino": "nino.jpg", "Miku": "miku.webp", "Yotsuba": "yotsuba.jpg", "Itsuki": "itsuki.jpg" };
+            document.getElementById('sidebar-img').src = "/static/" + fotos[currentSister];
+            document.getElementById('sidebar-name').innerText = currentSister + " Nakano AI";
+            document.getElementById('header-name').innerText = currentSister;
+            document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`;
+        }
         renderizarHistorial();
-        if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(error => console.log('Fallo SW:', error)); }); }
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(error => console.log('Fallo SW:', error));
+            });
+        }
     </script>
 </body>
 </html>
 """
 
 # ==========================================
-# HTML ADMIN CHAT (CON MEJORAS DE TÍTULO)
+# HTML ADMIN CHAT
 # ==========================================
 HTML_ADMIN_CHAT = r"""
 <!DOCTYPE html>
@@ -424,6 +746,13 @@ HTML_ADMIN_CHAT = r"""
     <title>Miku Admin</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #e8f5e9; display: flex; height: 100dvh; overflow: hidden; }
@@ -573,7 +902,7 @@ HTML_ADMIN_CHAT = r"""
             } catch (e) { /* Silencioso */ }
         }
 
-        setInterval(consultarIniciativa, 45000);  // un poco más espaciado
+        setInterval(consultarIniciativa, 45000);
 
         function guardarChats() { localStorage.setItem('miku_dev_chats', JSON.stringify(chats)); renderizarHistorial(); }
         
@@ -588,7 +917,6 @@ HTML_ADMIN_CHAT = r"""
                     div.className = 'chat-history-item';
                     const span = document.createElement('span');
                     
-                    // Prioridad: título que ella eligió > texto del usuario > recorte del mensaje de ella
                     let titulo = chat.titulo || null;
                     if (!titulo) {
                         const primerUser = chat.find(m => m.role === 'user');
@@ -638,6 +966,7 @@ HTML_ADMIN_CHAT = r"""
                 } 
             }); 
             chatDiv.scrollTop = chatDiv.scrollHeight; 
+            if (window.MathJax) MathJax.typesetPromise();
         }
 
         async function iniciarConversacionEspontanea() {
@@ -647,12 +976,12 @@ HTML_ADMIN_CHAT = r"""
                     const data = await response.json();
                     document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>Miku Admin:</b><br><br>${data.respuesta}</div>`;
                     
-                    // Guardamos también el título que ella eligió
                     chats[currentChatId] = [{ role: 'miku', html: data.respuesta }];
                     if (data.titulo) {
                         chats[currentChatId].titulo = data.titulo;
                     }
                     guardarChats();
+                    if (window.MathJax) MathJax.typesetPromise();
                 } catch (e) { console.log("No se pudo iniciar."); }
             }
         }
@@ -714,6 +1043,7 @@ HTML_ADMIN_CHAT = r"""
                 chatDiv.scrollTop = chatDiv.scrollHeight;
                 chats[currentChatId].push({ role: 'miku', html: respuestaHTML });
                 guardarChats();
+                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).catch(() => {});
             } catch (e) {
                 document.getElementById(idPensando).innerHTML = `<b>Miku Admin:</b> Error de conexión. 💙`;
             } finally {
@@ -734,60 +1064,145 @@ HTML_ADMIN_CHAT = r"""
 # ==========================================
 @app.route('/')
 def index():
-    if 'user' not in session: return redirect(url_for('login'))
-    global MANTENIMIENTO_ACTIVO
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    global MANTENIMIENTO_ACTIVO, MANTENIMIENTO_FIN
     if MANTENIMIENTO_ACTIVO and session.get('user_id') != ADMIN_EMAIL:
-        return "<html><body style='background:#f0f7ff; display:flex; justify-content:center; align-items:center; height:100vh; font-family:Arial; text-align:center;'><div style='background:white; padding:40px; border-radius:20px;'><h1>🌸</h1><h2>¡Volvemos pronto!</h2><p>Estamos haciendo mantenimiento. 💙</p></div></body></html>", 503
+        # Verificar si ya terminó el mantenimiento
+        if MANTENIMIENTO_FIN and time.time() >= MANTENIMIENTO_FIN:
+            MANTENIMIENTO_ACTIVO = False
+            MANTENIMIENTO_FIN = None
+        else:
+            tiempo_restante = max(0, int(MANTENIMIENTO_FIN - time.time())) if MANTENIMIENTO_FIN else 0
+            horas = tiempo_restante // 3600
+            minutos = (tiempo_restante % 3600) // 60
+            segundos = tiempo_restante % 60
+            return f"""
+            <html><body style="background:#f0f7ff; display:flex; justify-content:center; align-items:center; height:100vh; font-family:Arial; text-align:center;">
+            <div style="background:white; padding:40px; border-radius:20px; max-width:500px;">
+                <h1>🌸</h1>
+                <h2>¡Volvemos pronto!</h2>
+                <p>Estamos haciendo mantenimiento. 💙</p>
+                <p style="font-size:1.4rem; font-weight:bold; color:#2a6f97; margin-top:20px;">
+                    Tiempo restante: <span id="countdown">{horas:02d}:{minutos:02d}:{segundos:02d}</span>
+                </p>
+                <script>
+                    let restante = {tiempo_restante};
+                    const el = document.getElementById('countdown');
+                    const timer = setInterval(() => {{
+                        restante--;
+                        if (restante <= 0) {{
+                            clearInterval(timer);
+                            location.reload();
+                            return;
+                        }}
+                        const h = Math.floor(restante / 3600);
+                        const m = Math.floor((restante % 3600) / 60);
+                        const s = restante % 60;
+                        el.innerText = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+                    }}, 1000);
+                </script>
+            </div></body></html>
+            """, 503
     user_name = str(session['user'].get('name', 'Usuario'))
     is_admin = (session.get('user_id') == ADMIN_EMAIL)
-    reportes_nuevos = len(REPORTES_USUARIOS)
+    reportes_nuevos = len([r for r in REPORTES_USUARIOS if not r.get('leido')])
     csrf_token = generate_csrf()
     return render_template_string(HTML, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
 
 @app.route('/login')
-def login(): return oauth.google.authorize_redirect(url_for('authorize', _external=True))
+def login():
+    return oauth.google.authorize_redirect(url_for('authorize', _external=True))
 
 @app.route('/authorize')
 def authorize():
     token = oauth.google.authorize_access_token()
     user_info = token.get('userinfo')
-    if user_info: session['user'] = user_info; session['user_id'] = user_info.get('email'); session.permanent = True
+    if user_info:
+        session['user'] = user_info
+        session['user_id'] = user_info.get('email')
+        session.permanent = True
     return redirect('/')
 
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login'))
+
 @app.route('/health')
-def health(): return jsonify({"status": "ok"}), 200
+def health():
+    return jsonify({"status": "ok"}), 200
 
 @app.route('/manifest.json')
-def serve_manifest(): return send_from_directory('static', 'manifest.json')
+def serve_manifest():
+    return send_from_directory('static', 'manifest.json')
 
 @app.route('/sw.js')
-def serve_sw(): return send_from_directory('static', 'sw.js')
+def serve_sw():
+    return send_from_directory('static', 'sw.js')
 
 @app.route('/reportar', methods=['POST'])
 @limiter.limit("5 per minute")
 def reportar():
-    if 'user_id' not in session: return jsonify({"error": "No autorizado"}), 401
+    if 'user_id' not in session:
+        return jsonify({"error": "No autorizado"}), 401
     data = request.get_json()
     if data.get('reporte'):
         global REPORTES_USUARIOS
         tiempo_actual = time.time()
-        REPORTES_USUARIOS.append({"usuario": session['user_id'], "hora": time.strftime("%H:%M:%S"), "texto": data.get('reporte'), "timestamp": tiempo_actual, "leido": False})
+        REPORTES_USUARIOS.append({
+            "usuario": session['user_id'],
+            "hora": time.strftime("%H:%M:%S"),
+            "texto": data.get('reporte'),
+            "timestamp": tiempo_actual,
+            "leido": False
+        })
         REPORTES_USUARIOS = [r for r in REPORTES_USUARIOS if (tiempo_actual - r.get("timestamp", tiempo_actual)) < 604800]
         REPORTES_USUARIOS = REPORTES_USUARIOS[-50:]
     return jsonify({"status": "ok"}), 200
 
 @app.route('/admin')
 def admin_panel():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return "Acceso denegado.", 403
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return "Acceso denegado.", 403
+    global MANTENIMIENTO_ACTIVO, MANTENIMIENTO_FIN
+    # Auto-desactivar si ya pasó el tiempo
+    if MANTENIMIENTO_ACTIVO and MANTENIMIENTO_FIN and time.time() >= MANTENIMIENTO_FIN:
+        MANTENIMIENTO_ACTIVO = False
+        MANTENIMIENTO_FIN = None
     status = "🔴 EN MANTENIMIENTO" if MANTENIMIENTO_ACTIVO else "🟢 ACTIVO"
-    reportes_html = "".join([f"<li style='margin-bottom:10px; padding:10px; background:{'#fff' if r.get('leido') else '#fff3cd'}; border-radius:5px;'><b>{r['hora']} (por {r['usuario']}):</b><br>{r['texto']}<br><a href='/admin/marcar_leido/{i}' style='font-size:0.8rem; color:#4aa3df;'>Marcar como leído</a></li>" for i, r in enumerate(REPORTES_USUARIOS)]) or "<li>No hay reportes.</li>"
+    tiempo_restante_str = ""
+    if MANTENIMIENTO_ACTIVO and MANTENIMIENTO_FIN:
+        restante = max(0, int(MANTENIMIENTO_FIN - time.time()))
+        h = restante // 3600
+        m = (restante % 3600) // 60
+        s = restante % 60
+        tiempo_restante_str = f"<p>Tiempo restante: <b>{h:02d}:{m:02d}:{s:02d}</b></p>"
+    reportes_html = "".join([
+        f"<li style='margin-bottom:10px; padding:10px; background:{'#fff' if r.get('leido') else '#fff3cd'}; border-radius:5px;'>"
+        f"<b>{r['hora']} (por {r['usuario']}):</b><br>{r['texto']}<br>"
+        f"<a href='/admin/marcar_leido/{i}' style='font-size:0.8rem; color:#4aa3df;'>Marcar como leído</a></li>"
+        for i, r in enumerate(REPORTES_USUARIOS)
+    ]) or "<li>No hay reportes.</li>"
     return f"""
     <html><head><title>Panel Admin</title><meta charset="utf-8"></head>
     <body style="font-family: Arial; padding: 20px; background: #f0f7ff;">
-        <h1>🛠️ Panel de Administración</h1><h2>Estado: {status}</h2>
+        <h1>🛠️ Panel de Administración</h1>
+        <h2>Estado: {status}</h2>
+        {tiempo_restante_str}
         <div style="background: white; padding: 20px; border-radius: 10px; margin-top: 20px;">
             <h3>Control de Mantenimiento</h3>
-            <form action="/toggle_mantenimiento" method="POST"><input type="hidden" name="csrf_token" value="{generate_csrf()}"><button type="submit" style="padding: 10px 20px; background: {'#ff4d4d' if MANTENIMIENTO_ACTIVO else '#4aa3df'}; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">{'Desactivar' if MANTENIMIENTO_ACTIVO else 'Activar'} Mantenimiento</button></form>
+            <form action="/toggle_mantenimiento" method="POST" style="margin-bottom:15px;">
+                <input type="hidden" name="csrf_token" value="{generate_csrf()}">
+                <label>Duración del mantenimiento (horas): </label>
+                <input type="number" name="horas" min="0" max="72" value="1" style="width:60px; padding:5px;">
+                <label> Minutos: </label>
+                <input type="number" name="minutos" min="0" max="59" value="0" style="width:60px; padding:5px;">
+                <button type="submit" style="padding: 10px 20px; background: {'#ff4d4d' if MANTENIMIENTO_ACTIVO else '#4aa3df'}; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; margin-left:10px;">
+                    {'Desactivar / Cambiar' if MANTENIMIENTO_ACTIVO else 'Activar'} Mantenimiento
+                </button>
+            </form>
+            <p style="font-size:0.9rem; color:#666;">Si activas mantenimiento, los usuarios verán una cuenta regresiva hasta que termine.</p>
         </div>
         <div style="background: white; padding: 20px; border-radius: 10px; margin-top: 20px;">
             <h3>Chat de Programación (Miku Admin)</h3>
@@ -798,20 +1213,39 @@ def admin_panel():
             <ul style="color: #333; padding-left: 20px;">{reportes_html}</ul>
         </div>
         <a href="/" style="display: inline-block; margin-top: 20px; color: #4aa3df; font-weight: bold;">← Volver al Chat</a>
+        <a href="/logout" style="display: inline-block; margin-top: 20px; margin-left:20px; color: #d63384; font-weight: bold;">🚪 Cerrar sesión / Cambiar cuenta</a>
     </body></html>
     """
 
 @app.route('/admin/marcar_leido/<int:index>')
 def marcar_leido(index):
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return redirect('/')
-    if 0 <= index < len(REPORTES_USUARIOS): REPORTES_USUARIOS[index]['leido'] = True
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return redirect('/')
+    if 0 <= index < len(REPORTES_USUARIOS):
+        REPORTES_USUARIOS[index]['leido'] = True
     return redirect('/admin')
 
 @app.route('/toggle_mantenimiento', methods=['POST'])
 def toggle_mantenimiento():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return redirect('/')
-    global MANTENIMIENTO_ACTIVO
-    MANTENIMIENTO_ACTIVO = not MANTENIMIENTO_ACTIVO
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return redirect('/')
+    global MANTENIMIENTO_ACTIVO, MANTENIMIENTO_FIN
+    if MANTENIMIENTO_ACTIVO:
+        # Desactivar
+        MANTENIMIENTO_ACTIVO = False
+        MANTENIMIENTO_FIN = None
+    else:
+        # Activar con duración
+        try:
+            horas = int(request.form.get('horas', 1))
+            minutos = int(request.form.get('minutos', 0))
+        except:
+            horas, minutos = 1, 0
+        total_segundos = horas * 3600 + minutos * 60
+        if total_segundos < 60:
+            total_segundos = 3600  # mínimo 1 hora por seguridad
+        MANTENIMIENTO_ACTIVO = True
+        MANTENIMIENTO_FIN = time.time() + total_segundos
     return redirect('/admin')
 
 # ==========================================
@@ -819,7 +1253,8 @@ def toggle_mantenimiento():
 # ==========================================
 @app.route('/admin/miku_dev')
 def miku_dev_chat():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return "Acceso denegado.", 403
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return "Acceso denegado.", 403
     return render_template_string(HTML_ADMIN_CHAT, csrf_token=generate_csrf())
 
 def buscar_en_biblioteca(tema):
@@ -842,10 +1277,8 @@ def buscar_en_biblioteca(tema):
         print(f"Error en biblioteca: {e}")
         return None
 
-
 def generar_vida_diaria():
     hoy = date.today().isoformat()
-
     if hoy in MEMORIA_ADMIN["vida_diaria"] and MEMORIA_ADMIN["vida_diaria"][hoy]:
         return MEMORIA_ADMIN["vida_diaria"][hoy]
 
@@ -864,17 +1297,14 @@ def generar_vida_diaria():
         "estuve tranquila, simplemente existiendo",
         "me quedé un rato pensando en cosas lindas"
     ]
-
     temas_investigacion = [
         "historia del arte", "astronomía básica", "curiosidades de animales",
         "tecnología actual", "música clásica", "literatura japonesa",
         "fotografía", "cocina sencilla", "naturaleza", "viajes interesantes",
         "ciencia divertida", "historia antigua"
     ]
-
     random.shuffle(actividades_ligeras)
     actos = actividades_ligeras[:2]
-
     investigacion = ""
     if MEMORIA_ADMIN.get("ultima_investigacion") != hoy:
         tema = random.choice(temas_investigacion)
@@ -888,16 +1318,13 @@ def generar_vida_diaria():
             investigacion = f"además estuve pensando en {tema}."
     else:
         investigacion = "hoy no investigué nada nuevo."
-
     vida = [
         f"Hoy {actos[0]}.",
         f"También {actos[1]}.",
         investigacion
     ]
-
     MEMORIA_ADMIN["vida_diaria"][hoy] = vida
     return vida
-
 
 def actualizar_estado_animo():
     estados_posibles = [
@@ -911,41 +1338,32 @@ def actualizar_estado_animo():
         ("💕 Miku está de buen humor...", "buen humor"),
         ("🌷 Miku se siente suave y cercana...", "suave"),
     ]
-    
     if MEMORIA_ADMIN["curiosidad"] > 0.7:
         estados_posibles = [e for e in estados_posibles if e[1] in ("curiosa", "feliz", "contenta", "buen humor")]
     elif MEMORIA_ADMIN["ganas_de_hablar"] > 0.5:
         estados_posibles = [e for e in estados_posibles if e[1] in ("feliz", "contenta", "buen humor", "suave")]
-    
     elegido = random.choice(estados_posibles)
     MEMORIA_ADMIN["estado_animo"] = elegido[1]
     return elegido[0]
 
-
 @app.route('/admin/estado_miku', methods=['GET'])
 @limiter.limit("30 per minute")
 def estado_miku():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return jsonify({"quiere_hablar": False})
-
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return jsonify({"quiere_hablar": False})
     ahora = time.time()
     ultima = MEMORIA_ADMIN.get("ultima_conexion")
     MEMORIA_ADMIN["ultima_conexion"] = ahora
-
     if ultima:
         horas_pasadas = (ahora - ultima) / 3600
         MEMORIA_ADMIN["ganas_de_hablar"] += horas_pasadas * 0.10
-
     vida_hoy = generar_vida_diaria()
     estado_texto = actualizar_estado_animo()
-
     quiere = MEMORIA_ADMIN["ganas_de_hablar"] > 0.7 or (MEMORIA_ADMIN["curiosidad"] > 0.8 and random.random() > 0.7)
-
     mensaje = None
-
     if quiere:
         vida_hoy_texto = " ".join(vida_hoy) if vida_hoy else "No hice mucho hoy."
         memoria = MEMORIA_ADMIN.get("datos", "")
-
         prompt = f"""{PROMPT_PERSONALIDAD_ADMIN}
 
 INSTRUCCIÓN: Inicia una conversación corta y natural con el creador.
@@ -954,7 +1372,6 @@ Sé cariñosa pero no exagerada.
 Máximo 3 oraciones.
 IMPORTANTE: No preguntes "cómo va tu día" ni variaciones de eso.
 No uses asteriscos."""
-
         try:
             completion = cliente.chat.completions.create(
                 model="openai/gpt-oss-120b",
@@ -965,8 +1382,8 @@ No uses asteriscos."""
             mensaje = completion.choices[0].message.content
             MEMORIA_ADMIN["ganas_de_hablar"] = 0.0
             MEMORIA_ADMIN["curiosidad"] = max(0.3, MEMORIA_ADMIN["curiosidad"] - 0.25)
-        except: pass
-
+        except:
+            pass
     return jsonify({
         "quiere_hablar": quiere and mensaje is not None,
         "mensaje_sugerido": mensaje,
@@ -976,14 +1393,12 @@ No uses asteriscos."""
 @app.route('/admin/iniciar_chat', methods=['POST'])
 @limiter.limit("10 per minute")
 def iniciar_chat_admin():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return jsonify({"respuesta": "Acceso denegado."})
-
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return jsonify({"respuesta": "Acceso denegado."})
     vida_hoy = generar_vida_diaria()
     vida_texto = " ".join(vida_hoy) if vida_hoy else "Hoy no hice mucho."
-
     reportes_nuevos = [r for r in REPORTES_USUARIOS if not r.get('leido')]
     aviso_reportes = f"Tienes {len(reportes_nuevos)} reportes nuevos." if reportes_nuevos else ""
-
     prompt = f"""{PROMPT_PERSONALIDAD_ADMIN}
 
 INSTRUCCIÓN: El creador acaba de abrir un nuevo proyecto.
@@ -998,7 +1413,6 @@ TITULO: (aquí el título corto)
 MENSAJE: (aquí tu saludo)
 
 No uses asteriscos."""
-
     try:
         completion = cliente.chat.completions.create(
             model="openai/gpt-oss-120b",
@@ -1007,17 +1421,14 @@ No uses asteriscos."""
             max_tokens=380
         )
         texto = completion.choices[0].message.content
-        
         titulo = "Nuevo proyecto"
         mensaje = texto
-        
         if "TITULO:" in texto and "MENSAJE:" in texto:
             partes = texto.split("MENSAJE:")
             titulo_part = partes[0].replace("TITULO:", "").strip()
             mensaje = partes[1].strip()
             if titulo_part:
                 titulo = titulo_part[:40]
-        
         return jsonify({"respuesta": mensaje, "titulo": titulo})
     except:
         return jsonify({"respuesta": "¡Hola, Creador! 💙 Me alegra verte. ¿En qué trabajamos hoy?", "titulo": "Conversación con Miku"})
@@ -1025,17 +1436,17 @@ No uses asteriscos."""
 @app.route('/admin/responder_dev', methods=['POST'])
 @limiter.limit("15 per minute")
 def responder_dev():
-    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL: return jsonify({"respuesta": "Acceso denegado."})
-
+    if 'user_id' not in session or session['user_id'] != ADMIN_EMAIL:
+        return jsonify({"respuesta": "Acceso denegado."})
     mensaje = request.form.get('mensaje', '') or ''
     archivos = request.files.getlist('archivos')
     contenido_archivos = ""
     total_chars = 0
-
     for archivo in archivos:
         if archivo and archivo.filename and allowed_file(archivo.filename):
             archivo.seek(0, os.SEEK_END)
-            if archivo.tell() > MAX_FILE_SIZE: continue
+            if archivo.tell() > MAX_FILE_SIZE:
+                continue
             archivo.seek(0)
             nombre = secure_filename(archivo.filename)
             ext = nombre.rsplit('.', 1)[1].lower() if '.' in nombre else ''
@@ -1053,7 +1464,6 @@ def responder_dev():
                 contenido_archivos += f"\n\n--- PDF: {nombre} ---\n{texto}\n--- FIN ---\n"
             elif ext in {'png', 'jpg', 'jpeg', 'webp', 'gif'}:
                 contenido_archivos += f"\n\n[El usuario subió una imagen: {nombre}]\n"
-
     if mensaje and parece_codigo(mensaje):
         ext = detectar_extension_codigo(mensaje)
         nombre_virtual = f"codigo_pegado{ext}"
@@ -1062,29 +1472,24 @@ def responder_dev():
             texto_codigo = texto_codigo[:MAX_CHARS_CONTEXTO] + "\n[... TRUNCADO ...]"
         contenido_archivos += f"\n\n--- ARCHIVO (pegado): {nombre_virtual} ---\n{texto_codigo}\n--- FIN ---\n"
         mensaje = "Analiza el código que acabo de pegar en el chat, por favor."
-
     memoria_guardada = MEMORIA_ADMIN.get('datos', "")
     if memoria_guardada:
         contenido_archivos += f"\n\n[Memoria a largo plazo del creador: {memoria_guardada}]\n"
-
     analisis_reportes = ""
     if "reporte" in mensaje.lower() or "reportes" in mensaje.lower():
         if REPORTES_USUARIOS:
             lista_rep = "\n".join([f"- {r['texto']} (por {r['usuario']})" for r in REPORTES_USUARIOS])
             analisis_reportes = f"\n\nReportes para analizar:\n{lista_rep}"
-
     prompt_dev = PROMPT_PERSONALIDAD_ADMIN
     prompt_dev += "\n\nIMPORTANTE: Evita repetir frases frecuentes. No preguntes por su día si ya lo hiciste recientemente. Sé cariñosa de forma natural y variada."
     if contenido_archivos:
         prompt_dev += "\n\nArchivos o memoria:\n" + contenido_archivos
     if analisis_reportes:
         prompt_dev += analisis_reportes
-
     mensajes_api = [
         {"role": "system", "content": prompt_dev},
         {"role": "user", "content": mensaje if mensaje else "Analiza lo que te envié."}
     ]
-
     try:
         completion = cliente.chat.completions.create(
             model="openai/gpt-oss-120b",
@@ -1093,10 +1498,8 @@ def responder_dev():
             max_tokens=8000
         )
         respuesta = re.sub(r'\*\*(.*?)\*\*', r'\1', completion.choices[0].message.content)
-
         if any(k in mensaje.lower() for k in ["recuerda", "me gusta", "mi proyecto", "mi nombre", "soy ", "trabajo en", "estudio"]):
             MEMORIA_ADMIN['datos'] = (MEMORIA_ADMIN.get('datos', "") + f" {mensaje}.").strip()
-
         return jsonify({"respuesta": respuesta})
     except Exception as e:
         return jsonify({"respuesta": f"Error: {str(e)}"})
@@ -1107,16 +1510,20 @@ def responder_dev():
 @app.route('/responder', methods=['POST'])
 @limiter.limit("15 per minute")
 def responder():
-    if 'user_id' not in session: return jsonify({"respuesta": "Error: Debes iniciar sesión."})
+    if 'user_id' not in session:
+        return jsonify({"respuesta": "Error: Debes iniciar sesión."})
     mensaje = request.form.get('mensaje', '') or ''
     hermana = request.form.get('hermana', 'Miku')
     archivos = request.files.getlist('archivos')
-    if hermana not in HERMANAS_VALIDAS: hermana = "Miku"
-    if not mensaje.strip() and not archivos: return jsonify({"respuesta": "Por favor escribe algo o envía un archivo. 💙"})
-    if len(mensaje) > 2000: return jsonify({"respuesta": "Tu mensaje es muy largo. 💙"})
+    if hermana not in HERMANAS_VALIDAS:
+        hermana = "Miku"
+    if not mensaje.strip() and not archivos:
+        return jsonify({"respuesta": "Por favor escribe algo o envía un archivo. 💙"})
+    if len(mensaje) > 2000:
+        return jsonify({"respuesta": "Tu mensaje es muy largo. 💙"})
 
     if es_peticion_de_codigo(mensaje):
-        return jsonify({"respuesta": f"Lo siento mucho... 🥺 Yo y mis hermanas aún no podemos generar código. Esa función está solo para el modo administrador. Pero estoy aquí para escucharte y conversar contigo. 💙"})
+        return jsonify({"respuesta": f"Lo siento mucho... 🥺 Yo y mis hermanas aún no podemos generar código. Esa función está solo para el modo administrador. Pero estoy aquí para ayudarte con estudios, matemáticas, física, química, inglés o cualquier tema de colegio y universidad. 💙"})
     if es_riesgo_autolesion(mensaje):
         return jsonify({"respuesta": "Escúchame un momento, por favor... 💙<br><br>Sé que ahora mismo todo se siente muy oscuro...<br><br>Por favor, busca ayuda profesional de inmediato:<br>🇵🇪 <b>Perú:</b> Línea 113 (opción 5) o 0800-4-1212<br>🇪🇸 <b>España:</b> 024<br>🇲🇽 <b>México:</b> 800 911 2000<br><br>No estás solo/a. Te quiero mucho. 💙🌸"})
     if es_contenido_inapropiado(mensaje):
@@ -1126,53 +1533,116 @@ def responder():
     for archivo in archivos:
         if archivo and archivo.filename and allowed_file(archivo.filename):
             archivo.seek(0, os.SEEK_END)
-            if archivo.tell() > MAX_FILE_SIZE: continue
+            if archivo.tell() > MAX_FILE_SIZE:
+                continue
             archivo.seek(0)
             nombre = secure_filename(archivo.filename)
             ext = nombre.rsplit('.', 1)[1].lower() if '.' in nombre else ''
             if ext in {'txt', 'py', 'js', 'html', 'css', 'md', 'json'}:
-                try: contenido_archivos += f"\n\n[Archivo enviado: {nombre}]\n{archivo.read().decode('utf-8', errors='ignore')}\n"
-                except: pass
-            elif ext == 'pdf': contenido_archivos += f"\n\n[PDF enviado: {nombre}]\n{extraer_texto_pdf(archivo)}\n"
-            elif ext in {'png', 'jpg', 'jpeg', 'webp', 'gif'}: contenido_archivos += f"\n\n[El usuario envió una imagen: {nombre}]\n"
+                try:
+                    contenido_archivos += f"\n\n[Archivo enviado: {nombre}]\n{archivo.read().decode('utf-8', errors='ignore')}\n"
+                except:
+                    pass
+            elif ext == 'pdf':
+                contenido_archivos += f"\n\n[PDF enviado: {nombre}]\n{extraer_texto_pdf(archivo)}\n"
+            elif ext in {'png', 'jpg', 'jpeg', 'webp', 'gif'}:
+                contenido_archivos += f"\n\n[El usuario envió una imagen: {nombre}]\n"
 
     user_id = session['user_id']
-    if user_id not in historiales: historiales[user_id] = {}
-    if hermana not in historiales[user_id]: historiales[user_id][hermana] = []
+    if user_id not in historiales:
+        historiales[user_id] = {}
+    if hermana not in historiales[user_id]:
+        historiales[user_id][hermana] = []
     historial_chat = historiales[user_id][hermana]
-    es_investigacion = es_peticion_de_investigacion(mensaje)
 
+    es_investigacion = es_peticion_de_investigacion(mensaje)
+    es_mate = es_peticion_matematica(mensaje)
+    es_estudio = es_peticion_estudio(mensaje)
+
+    # Construcción del prompt según el tipo de petición
     if es_investigacion:
-        prompt_sistema = f"{PERSONALIDADES[hermana]} El usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
-        max_tokens_respuesta = 2500
-        instruccion = "Haz una investigación completa y clara, pero con tu tono amable."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        max_tokens_respuesta = 2800
+        instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
+    elif es_mate or es_estudio:
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        max_tokens_respuesta = 3500
+        instruccion = (
+            "Resuelve o explica de forma perfecta, paso a paso, como una profesora excelente. "
+            "Usa LaTeX para TODAS las fórmulas ($...$ o $$...$$). "
+            "Justifica cada paso y muestra de dónde sale la respuesta final. "
+            "Si necesita gráfico, describe o genera código matplotlib listo para usar."
+        )
     else:
-        prompt_sistema = f"{PERSONALIDADES[hermana]} Estás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real."
-        max_tokens_respuesta = 800
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        max_tokens_respuesta = 900
         instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana."
 
     mensajes_para_api = [{"role": "system", "content": prompt_sistema}]
     mensajes_para_api.extend(historial_chat[-MAX_TURNOS * 2:])
-    if contenido_archivos: mensajes_para_api.append({"role": "system", "content": "El usuario envió estos archivos:\n" + contenido_archivos})
+    if contenido_archivos:
+        mensajes_para_api.append({"role": "system", "content": "El usuario envió estos archivos:\n" + contenido_archivos})
     mensajes_para_api.append({"role": "system", "content": instruccion})
     mensajes_para_api.append({"role": "user", "content": mensaje if mensaje else "Mira lo que te envié."})
 
+    # Investigación con DuckDuckGo (texto + imágenes solo en investigaciones)
     if es_investigacion:
-        query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info)\b", " ", mensaje.lower()).strip()
+        query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", mensaje.lower()).strip()
         if query:
             try:
                 resultados = DDGS().text(query, max_results=6)
                 info_web = "\n".join([f"- {r['title']}: {r['body']}" for r in resultados])
                 mensajes_para_api.insert(-1, {"role": "system", "content": f"Información de internet:\n{info_web}"})
-            except: pass
+            except:
+                pass
+            # Imágenes solo para investigaciones
+            try:
+                imgs = DDGS().images(query, max_results=3)
+                if imgs:
+                    html_imgs = ""
+                    for img in imgs[:3]:
+                        titulo = img.get('title', 'Imagen')[:60]
+                        url_img = img.get('image') or img.get('thumbnail')
+                        if url_img:
+                            html_imgs += f'<div class="tarjeta-imagen"><div class="titulo-imagen">{titulo}</div><img src="{url_img}" alt="{titulo}" loading="lazy"><div class="atribucion">Fuente: búsqueda web</div></div>'
+                    if html_imgs:
+                        mensajes_para_api.insert(-1, {"role": "system", "content": f"Puedes mencionar que hay imágenes relevantes. El sistema añadirá estas tarjetas de imágenes al final de tu respuesta si es apropiado:\n{html_imgs}"})
+            except:
+                pass
 
     try:
-        completion = cliente.chat.completions.create(model="openai/gpt-oss-120b", messages=mensajes_para_api, temperature=0.75 if not es_investigacion else 0.6, max_tokens=max_tokens_respuesta)
+        completion = cliente.chat.completions.create(
+            model="openai/gpt-oss-120b",
+            messages=mensajes_para_api,
+            temperature=0.55 if (es_mate or es_investigacion) else 0.75,
+            max_tokens=max_tokens_respuesta
+        )
         respuesta_cruda = re.sub(r'\*\*(.*?)\*\*', r'\1', completion.choices[0].message.content)
-        respuesta_final = limpiar_texto(respuesta_cruda)
+        # No limpiar demasiado para no romper LaTeX
+        respuesta_final = respuesta_cruda.strip()
+
+        # Si es investigación y hay imágenes, el modelo ya las tiene en contexto; opcionalmente las añadimos al final
+        if es_investigacion:
+            try:
+                query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", mensaje.lower()).strip()
+                if query:
+                    imgs = DDGS().images(query, max_results=3)
+                    if imgs:
+                        html_imgs = ""
+                        for img in imgs[:3]:
+                            titulo = (img.get('title') or 'Imagen')[:60]
+                            url_img = img.get('image') or img.get('thumbnail')
+                            if url_img:
+                                html_imgs += f'<div class="tarjeta-imagen"><div class="titulo-imagen">{titulo}</div><img src="{url_img}" alt="{titulo}" loading="lazy" onerror="this.parentElement.style.display=\'none\'"><div class="atribucion">Fuente: búsqueda web</div></div>'
+                        if html_imgs:
+                            respuesta_final += "<br><br>" + html_imgs
+            except:
+                pass
+
         historial_chat.append({"role": "user", "content": mensaje})
         historial_chat.append({"role": "assistant", "content": respuesta_final})
-        if len(historial_chat) > MAX_TURNOS * 2: historiales[user_id][hermana] = historial_chat[-MAX_TURNOS * 2:]
+        if len(historial_chat) > MAX_TURNOS * 2:
+            historiales[user_id][hermana] = historial_chat[-MAX_TURNOS * 2:]
         return jsonify({"respuesta": respuesta_final})
     except Exception as e:
         return jsonify({"respuesta": "Hubo un pequeño problema de conexión. ¿Puedes intentar de nuevo? Estoy aquí. 💙"})
