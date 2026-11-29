@@ -934,8 +934,8 @@ HTML = r"""
             el.innerHTML=`<b>${escapeHtml(hermana)}:</b>`;const span=document.createElement('span');el.appendChild(span);
             if(!textoPlano.trim()){el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;return;}
             const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;
-            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);chatDiv.scrollTop=chatDiv.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
-            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;chatDiv.scrollTop=chatDiv.scrollHeight;
+            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);el.scrollTop=el.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
+            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;el.scrollTop=el.scrollHeight;
         }
         function renderizarPlotsPendientes(contenedor,reintento=0) {
             const pendientes=contenedor.querySelectorAll('.plotly-placeholder[data-plotly]');
