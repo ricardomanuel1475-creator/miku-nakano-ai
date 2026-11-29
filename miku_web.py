@@ -89,8 +89,37 @@ def es_contenido_inapropiado(texto):
     return any(p in normalizar_texto(texto) for p in ["porno", "xxx", "onlyfans", "hentai", "como matar a", "drogas ilegales", "como fabricar explosivos", "como hackear"])
 
 def es_peticion_de_codigo(texto):
-    palabras = ["python", "html", "css", "javascript", "codigo", "código", "programa", "script", "funcion", "función", "app", "web", "api", "sql"]
-    return any(p in texto.lower() for p in palabras)
+    """Detecta si el usuario realmente pide generar código de programación.
+    Evita falsos positivos con palabras normales como 'función' matemática."""
+    t = texto.lower()
+    
+    # Palabras que claramente indican pedido de código
+    palabras_fuertes = [
+        "genera el código", "generame el codigo", "escribe el código", "escribe el codigo",
+        "hazme un programa", "crea un script", "código en python", "codigo en python",
+        "código en javascript", "codigo en js", "hazme una función en", "crea una función en",
+        "programa en python", "app en flask", "página web con", "html y css",
+        "necesito el código de", "quiero el código completo", "genera una api"
+    ]
+    if any(p in t for p in palabras_fuertes):
+        return True
+    
+    # Si menciona lenguajes de programación + palabras de creación
+    lenguajes = ["python", "javascript", "html", "css", "sql", "java", "c++", "php", "react", "flask"]
+    acciones = ["genera", "crea", "escribe", "hazme", "programa", "script", "código", "codigo"]
+    
+    tiene_lenguaje = any(l in t for l in lenguajes)
+    tiene_accion = any(a in t for a in acciones)
+    
+    # Solo es código si hay lenguaje + acción de crear, y NO es claramente un ejercicio de matemáticas
+    if tiene_lenguaje and tiene_accion:
+        # Excluir si es claramente matemáticas
+        mate_keywords = ["grafica", "gráfica", "ecuación", "ecuacion", "resuelve", "derivada", "integral", "función f", "f(x)", "punto de corte"]
+        if any(m in t for m in mate_keywords):
+            return False
+        return True
+    
+    return False
 
 def es_peticion_de_investigacion(texto):
     palabras = ["investiga", "investigación", "hazme una investigacion", "hazme una investigación", "busca información", "busca info", "necesito información sobre", "quiero saber más sobre", "explícame sobre", "que es", "quién es", "historia de"]
@@ -234,19 +263,29 @@ ESPECIALIDADES = {
 INSTRUCCIONES_ESTUDIO = """
 REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
 
-1. MATEMÁTICAS / FÍSICA / QUÍMICA / RAZONAMIENTO (ESTILO CLAUDE):
-   - Escribe TODAS las fórmulas y expresiones matemáticas usando LaTeX limpio y profesional:
+1. MATEMÁTICAS / FÍSICA / QUÍMICA / RAZONAMIENTO (ESTILO GROK / CLAUDE):
+   - Escribe TODAS las fórmulas y expresiones matemáticas usando LaTeX limpio y profesional (exactamente como se ve en Grok):
      - Inline: $f(x) = x^2 - 4x + 3$
-     - Bloque centrado (para ecuaciones importantes): $$f(x) = x^2 - 4x + 3$$
+     - Bloque centrado (para ecuaciones importantes): 
+       $$f(x) = x^2 - 4x + 3$$
    - NUNCA escribas ecuaciones en texto plano. Siempre usa $...$ o $$...$$.
-   - Ejemplo de cómo debe verse: "La función es $f(x) = x^2 - 4x + 3$"
-   - Resuelve SIEMPRE paso a paso como un profesor excelente de la mejor universidad:
+   - Las ecuaciones importantes deben ir en su propia línea centradas con $$...$$.
+   - Ejemplo de estilo deseado:
+     La función es:
+     $$f(x) = x^2 - 4x + 3$$
+     
+     Se resuelve la ecuación $f(x) = 0$:
+     $$x^2 - 4x + 3 = 0$$
+     
+     Factorizamos:
+     $$(x-1)(x-3) = 0$$
+   - Resuelve SIEMPRE paso a paso como un profesor excelente:
      a) Enuncia el problema claramente.
      b) Indica la fórmula o teorema que vas a usar (en LaTeX).
      c) Sustituye los valores mostrando el trabajo.
      d) Realiza las operaciones paso a paso.
      e) Explica de dónde sale cada resultado intermedio.
-     f) Da la respuesta final claramente marcada (por ejemplo: **Respuesta final:** $x = 3$).
+     f) Da la respuesta final claramente marcada.
    - CERO errores de escritura en fórmulas. Revisa mentalmente antes de responder.
 
 2. GRÁFICAS INTERACTIVAS (MUY IMPORTANTE - ESTILO CLAUDE):
