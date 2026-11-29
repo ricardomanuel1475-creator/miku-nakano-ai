@@ -28,7 +28,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_
 # ==========================================
 # SEGURIDAD
 # ==========================================
-app.config['SESSION_COOKIE_SECURE'] = os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() == 'true' or os.environ.get('RENDER', '').lower() == 'true'
+app.config['SESSION_COOKIE_SECURE'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
@@ -89,36 +89,7 @@ def es_contenido_inapropiado(texto):
     return any(p in normalizar_texto(texto) for p in ["porno", "xxx", "onlyfans", "hentai", "como matar a", "drogas ilegales", "como fabricar explosivos", "como hackear"])
 
 def es_peticion_de_codigo(texto):
-    """Detecta si el usuario realmente pide generar código de programación.
-    Evita falsos positivos con palabras normales como 'función' matemática."""
-    t = texto.lower()
-    
-    # Palabras que claramente indican pedido de código
-    palabras_fuertes = [
-        "genera el código", "generame el codigo", "escribe el código", "escribe el codigo",
-        "hazme un programa", "crea un script", "código en python", "codigo en python",
-        "código en javascript", "codigo en js", "hazme una función en", "crea una función en",
-        "programa en python", "app en flask", "página web con", "html y css",
-        "necesito el código de", "quiero el código completo", "genera una api"
-    ]
-    if any(p in t for p in palabras_fuertes):
-        return True
-    
-    # Si menciona lenguajes de programación + palabras de creación
-    lenguajes = ["python", "javascript", "html", "css", "sql", "java", "c++", "php", "react", "flask"]
-    acciones = ["genera", "crea", "escribe", "hazme", "programa", "script", "código", "codigo"]
-    
-    tiene_lenguaje = any(l in t for l in lenguajes)
-    tiene_accion = any(a in t for a in acciones)
-    
-    # Solo es código si hay lenguaje + acción de crear, y NO es claramente un ejercicio de matemáticas
-    if tiene_lenguaje and tiene_accion:
-        # Excluir si es claramente matemáticas
-        mate_keywords = ["grafica", "gráfica", "ecuación", "ecuacion", "resuelve", "derivada", "integral", "función f", "f(x)", "punto de corte"]
-        if any(m in t for m in mate_keywords):
-            return False
-        return True
-    
+    # La generación de código está habilitada para las cinco hermanas y Miku Admin.
     return False
 
 def es_peticion_de_investigacion(texto):
@@ -318,6 +289,24 @@ REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
    - Puedes añadir varios traces (varias funciones o puntos especiales).
    - Para puntos de corte u otros puntos importantes, añade un segundo trace con mode: "markers".
    - Si no es necesario gráfico, no lo generes.
+   - NO uses Markdown con encabezados llenos de # ni asteriscos para negrita o cursiva. Usa texto normal y numeración simple.
+   - Si generas una gráfica de una función, escribe el título exactamente como "Gráfica de f(x) = ..." para permitir su edición interactiva.
+
+2.1 REPRESENTACIONES VISUALES DE MATEMÁTICAS:
+   - Si el problema necesita comprenderse mejor con una representación visual, genera además un bloque ```mathviz```.
+   - Tipos permitidos: function, venn, points, vectors, geometry, statistics, system, inequality.
+   - Usa JSON válido y no Markdown dentro del JSON.
+   - function: {"type":"function","title":"Gráfica de f(x) = x^2 - 4x + 3","formula":"x^2 - 4x + 3","xmin":-6,"xmax":6,"data":{"ymin":-6,"ymax":15}}
+   - venn: {"type":"venn","title":"Diagrama de Venn","sets":{"A":[1,2,3,4],"B":[3,4,5,6]}}
+   - points: {"type":"points","title":"Puntos en el plano cartesiano","data":{"xmin":-6,"xmax":6,"ymin":-6,"ymax":6,"points":[[2,3],[-1,4]]}}
+   - vectors: {"type":"vectors","title":"Vectores en el plano","data":{"xmin":-6,"xmax":6,"ymin":-6,"ymax":6,"vectors":[[3,2],[-2,4]]}}
+   - geometry: {"type":"geometry","title":"Triángulo","data":{"shape":"triangle"}}. Para círculo usa shape="circle" y radius; para rectángulo usa shape="rectangle" y width/height.
+   - statistics: usa data con labels y values para barras/estadística; si es necesario puedes usar un bloque plotly en su lugar.
+   - system: representa las rectas usando un bloque plotly con varios traces cuando sea posible.
+   - inequality: representa la región solución con un bloque plotly o mathviz con data.region como una lista de puntos [x,y].
+   - NO generes una representación visual si el ejercicio no la necesita.
+   - Siempre acompaña la representación con la explicación matemática y el resultado.
+   - La interfaz permitirá editar la fórmula, rangos, conjuntos o datos y actualizar visualmente la representación.
 
 3. QUÍMICA:
    - Fórmulas químicas correctas usando LaTeX o subíndices (H₂O, CO₂, etc.).
@@ -340,7 +329,41 @@ REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
    - Sé completa pero organizada.
    - En investigaciones puedes incluir imágenes relevantes (el sistema las añade).
 
-7. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
+7. Puedes generar código de programación cuando el usuario lo solicite. Explica el código con claridad y entrégalo completo cuando sea necesario.
+"""
+
+# ==========================================
+# NUEVAS FUNCIONES EDUCATIVAS — 21 HERRAMIENTAS
+# ==========================================
+HERRAMIENTAS_ESTUDIO_21 = """
+Además de responder texto, puedes transformar la información en material de estudio visual usando bloques ```studyviz``` con JSON válido. Estas 21 herramientas están disponibles para las cinco hermanas y cada una debe mantener su especialidad al explicar el contenido:
+1. conceptmap: mapa conceptual.
+2. mindmap: mapa mental.
+3. timeline: línea de tiempo.
+4. compare: cuadro comparativo.
+5. causeeffect: causas y consecuencias.
+6. process: proceso paso a paso.
+7. cycle: ciclo de etapas.
+8. hierarchy: árbol jerárquico.
+9. flashcards: tarjetas de estudio.
+10. quiz: mini cuestionario.
+11. exam: simulador de examen.
+12. practice: práctica progresiva.
+13. procedure: revisión visual de procedimientos.
+14. summary: resumen visual por ideas clave.
+15. studyguide: ficha de estudio.
+16. matrix: matriz de conceptos.
+17. relations: red de relaciones.
+18. knowledge: mapa de conocimientos.
+19. studyplan: plan de estudio.
+20. lab: simulación visual de laboratorio o experimento seguro.
+21. progress: panel de progreso.
+
+Formato:
+```studyviz
+{"type":"conceptmap","title":"Título","data":{...}}
+```
+No inventes datos. Usa información proporcionada, archivos disponibles o investigación realizada. Si el usuario pide una investigación, organiza primero las ideas principales y después crea el recurso visual cuando sea útil. Si pide un mapa conceptual, mapa mental, línea de tiempo, cuadro comparativo u otro recurso de esta lista, genéralo directamente cuando tengas información suficiente. Todos los recursos deben ser editables desde la interfaz.
 """
 
 PROMPT_PERSONALIDAD_ADMIN = (
@@ -364,6 +387,10 @@ PROMPT_PERSONALIDAD_ADMIN = (
     "- Cuando cuentes algo de tu día, hazlo de forma natural y breve. No lo repitas si ya lo mencionaste.\n"
     "\n\nSOBRE LA BIBLIOTECA:\n"
     "- Solo investigas por tu cuenta 1 vez al día.\n"
+    "\n\nSOBRE GRÁFICAS Y MATEMÁTICAS VISUALES:\n"
+    "- En Miku Admin también puedes generar representaciones matemáticas visuales cuando el creador las necesite.\n"
+    "- Usa bloques ```mathviz``` para diagramas de Venn, puntos, vectores, geometría y otras representaciones; usa ```plotly``` para funciones, sistemas, estadísticas e inequaciones cuando sea apropiado.\n"
+    "- Los gráficos deben incluir datos suficientes para poder editarlos y actualizar la visualización.\n"
     "\n\nSOBRE EL CÓDIGO (TU ESPECIALIDAD PRINCIPAL):\n"
     "- Eres extremadamente precisa con el código.\n"
     "- Generas código limpio, funcional, bien comentado y listo para usar.\n"
@@ -400,13 +427,36 @@ HTML = r"""
     <!-- Plotly.js para gráficas interactivas estilo Claude -->
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     <style>
-        .typing-indicator { display: inline-flex; align-items: center; gap: 4px; margin-left: 7px; vertical-align: middle; height: 18px; }
-        .typing-indicator i { width: 5px; height: 5px; border-radius: 50%; background: #6f8fa6; display: block; animation: escribirPuntos 1.2s infinite ease-in-out; }
-        .typing-indicator i:nth-child(2) { animation-delay: .15s; } .typing-indicator i:nth-child(3) { animation-delay: .30s; } .typing-indicator i:nth-child(4) { animation-delay: .45s; }
-        @keyframes escribirPuntos { 0%,60%,100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-4px); opacity: 1; } }
-        .respuesta-progresiva { white-space: pre-wrap; }
         .plotly-graph-div { margin: 15px 0; border-radius: 12px; overflow: hidden; border: 1px solid #dff5ff; box-shadow: 0 4px 12px rgba(74,163,223,0.15); }
+        .mathviz-card { margin:15px 0; border:1px solid #dff5ff; border-radius:14px; background:#fff; box-shadow:0 4px 14px rgba(74,163,223,.12); overflow:hidden; }
+        .mathviz-title { padding:11px 14px; font-weight:700; color:#2a6f97; background:#f5fbff; }
+        .mathviz-canvas { width:100%; min-height:360px; padding:8px; }
+        .mathviz-editor { padding:10px 12px; border-top:1px solid #dff5ff; background:#f8fbff; }
+        .mathviz-editor summary { cursor:pointer; color:#2a6f97; font-weight:700; }
+        .mathviz-editor-grid { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; margin-top:9px; }
+        .mathviz-editor input,.mathviz-editor textarea { min-width:0; padding:8px 10px; border:1px solid #b9ddec; border-radius:8px; font-family:inherit; }
+        .mathviz-editor textarea { grid-column:1/-1; min-height:80px; resize:vertical; font-family:monospace; font-size:.82rem; }
+        .mathviz-editor button { border:0; border-radius:8px; padding:8px 13px; background:#4aa3df; color:#fff; cursor:pointer; font-weight:700; }
+        .mathviz-note { padding:7px 12px; font-size:.78rem; color:#5d7180; }
+        @media(max-width:768px){.mathviz-editor-grid{grid-template-columns:1fr 1fr}.mathviz-editor-grid button{grid-column:1/-1}}
+        .studyviz-card{margin:15px 0;border:1px solid #d8e7f0;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(60,100,130,.12);overflow:hidden}.studyviz-head{padding:12px 15px;background:#f4f9fc;color:#2a6f97;font-weight:700}.studyviz-body{padding:14px}.studyviz-node{display:inline-block;padding:9px 12px;border:1px solid #b9ddec;border-radius:10px;background:#fff;margin:5px;font-weight:600}.studyviz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.studyviz-item{padding:10px;border:1px solid #e1e9ee;border-radius:10px;background:#fbfdff}.studyviz-arrow{text-align:center;color:#607d8b;font-size:1.2rem;padding:4px}.studyviz-table{width:100%;border-collapse:collapse}.studyviz-table th,.studyviz-table td{border:1px solid #dfe7ec;padding:8px;text-align:left}.studyviz-table th{background:#f4f9fc}.studyviz-chip{display:inline-block;padding:5px 8px;margin:3px;border-radius:999px;background:#eef7fb}.studyviz-actions{margin-top:10px;display:flex;gap:7px;flex-wrap:wrap}.studyviz-actions button,.studyviz-editor button{border:0;border-radius:8px;padding:8px 11px;background:#4aa3df;color:#fff;cursor:pointer;font-weight:600}.studyviz-answer{display:none;margin-top:8px;padding:9px;background:#f4f9fc;border-radius:8px}.studyviz-editor{margin:0 14px 14px;padding:9px;background:#f8fbff;border:1px solid #d8e7f0;border-radius:10px}.studyviz-editor summary{cursor:pointer;font-weight:700;color:#2a6f97}.studyviz-editor textarea{width:100%;min-height:120px;margin-top:8px;padding:9px;border:1px solid #b9ddec;border-radius:8px;font-family:monospace;font-size:.82rem}.studyviz-editor button{margin-top:7px}.studyviz-timeline{border-left:3px solid #4aa3df;margin:8px 15px;padding-left:15px}.studyviz-time{margin:0 0 12px;padding:9px;border:1px solid #d8e7f0;border-radius:10px;background:#fff}.studyviz-time b{color:#2a6f97}.studyviz-center{text-align:center}.studyviz-meter{height:12px;background:#e9eef2;border-radius:999px;overflow:hidden}.studyviz-meter>span{display:block;height:100%;background:#4aa3df}@media(max-width:768px){.studyviz-grid{grid-template-columns:1fr}}
+
+
         .plotly-placeholder { background: #f8fbff; padding: 20px; text-align: center; color: #2a6f97; border-radius: 10px; margin: 10px 0; }
+        .typing-indicator { display:inline-flex; align-items:center; gap:4px; min-height:20px; }
+        .typing-indicator span { width:6px; height:6px; border-radius:50%; background:#4aa3df; animation:escribir 1.2s infinite ease-in-out; }
+        .typing-indicator span:nth-child(2){animation-delay:.15s}.typing-indicator span:nth-child(3){animation-delay:.30s}.typing-indicator span:nth-child(4){animation-delay:.45s}
+        @keyframes escribir{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-5px);opacity:1}}
+        .md-heading { color:#2a6f97; font-weight:700; font-size:1.05rem; margin:14px 0 7px; }
+        .plot-editor { background:#f8fbff; border:1px solid #dff5ff; border-radius:10px; padding:10px; margin-top:8px; }
+        .plot-editor summary { cursor:pointer; color:#2a6f97; font-weight:700; }
+        .plot-editor-grid { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:7px; margin-top:9px; }
+        .plot-editor input { min-width:0; padding:8px 10px; border:1px solid #c9dff0; border-radius:8px; outline:none; }
+        .plot-editor button { border:0; border-radius:8px; padding:8px 12px; background:#4aa3df; color:#fff; cursor:pointer; font-weight:700; }
+        @media(max-width:768px){.plot-editor-grid{grid-template-columns:1fr 1fr}}
+        .studyviz-card{margin:15px 0;border:1px solid #c3e6cb;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(60,100,130,.12);overflow:hidden}.studyviz-head{padding:12px 15px;background:#f1f8e9;color:#1b5e20;font-weight:700}.studyviz-body{padding:14px}.studyviz-node{display:inline-block;padding:9px 12px;border:1px solid #b8d8bf;border-radius:10px;background:#fff;margin:5px;font-weight:600}.studyviz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.studyviz-item{padding:10px;border:1px solid #e1e9ee;border-radius:10px;background:#fbfdff}.studyviz-arrow{text-align:center;color:#607d8b;font-size:1.2rem;padding:4px}.studyviz-table{width:100%;border-collapse:collapse}.studyviz-table th,.studyviz-table td{border:1px solid #dfe7ec;padding:8px;text-align:left}.studyviz-table th{background:#f1f8e9}.studyviz-chip{display:inline-block;padding:5px 8px;margin:3px;border-radius:999px;background:#e8f5e9}.studyviz-actions{margin-top:10px;display:flex;gap:7px;flex-wrap:wrap}.studyviz-actions button,.studyviz-editor button{border:0;border-radius:8px;padding:8px 11px;background:#28a745;color:#fff;cursor:pointer;font-weight:600}.studyviz-answer{display:none;margin-top:8px;padding:9px;background:#f1f8e9;border-radius:8px}.studyviz-editor{margin:0 14px 14px;padding:9px;background:#f8fbff;border:1px solid #c3e6cb;border-radius:10px}.studyviz-editor summary{cursor:pointer;font-weight:700;color:#1b5e20}.studyviz-editor textarea{width:100%;min-height:120px;margin-top:8px;padding:9px;border:1px solid #b8d8bf;border-radius:8px;font-family:monospace;font-size:.82rem}.studyviz-editor button{margin-top:7px}.studyviz-timeline{border-left:3px solid #28a745;margin:8px 15px;padding-left:15px}.studyviz-time{margin:0 0 12px;padding:9px;border:1px solid #c3e6cb;border-radius:10px;background:#fff}.studyviz-time b{color:#1b5e20}.studyviz-center{text-align:center}.studyviz-meter{height:12px;background:#e9eef2;border-radius:999px;overflow:hidden}.studyviz-meter>span{display:block;height:100%;background:#28a745}@media(max-width:768px){.studyviz-grid{grid-template-columns:1fr}}
+
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f7ff; display: flex; height: 100dvh; overflow: hidden; }
         #loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100dvh; background-color: #0f0f1a; background-image: url('/static/carga.png'); background-size: cover; background-position: center; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.8s ease; }
@@ -781,7 +831,7 @@ HTML = r"""
             document.getElementById('listaArchivos').innerHTML = '';
             chatDiv.scrollTop = chatDiv.scrollHeight;
             const idPensando = 'pensando-' + Date.now();
-            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${escapeHtml(currentSister)}:</b><span class="typing-indicator" aria-label="Escribiendo"><i></i><i></i><i></i><i></i></span></div>`;
+            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${escapeHtml(currentSister)}:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`;
             chatDiv.scrollTop = chatDiv.scrollHeight;
             guardarChats();
             try {
@@ -790,87 +840,139 @@ HTML = r"""
                 formData.append('hermana', currentSister);
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
-                const tipo = response.headers.get('content-type') || '';
+                const raw = await response.text();
                 let data;
-                if (!tipo.includes('application/json')) {
-                    if (response.status === 401 || response.redirected) throw new Error('Sesión expirada. Vuelve a iniciar sesión.');
-                    throw new Error(`El servidor respondió con HTTP ${response.status}.`);
-                }
-                data = await response.json();
-                if (!response.ok) throw new Error(data.respuesta || data.error || `Error del servidor (${response.status}).`);
-                if (!data || typeof data.respuesta !== 'string') throw new Error('El servidor no devolvió una respuesta válida.');
-                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
-                const destino = document.getElementById(idPensando);
-                if (!destino) return;
-                await escribirRespuestaProgresiva(destino, htmlRespuesta, currentSister);
+                try { data = JSON.parse(raw); } catch (parseError) { throw new Error('El servidor devolvió una respuesta no válida: ' + raw.slice(0,180)); }
+                if (!response.ok) throw new Error(data.respuesta || data.error || ('HTTP ' + response.status));
+                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta || '');
+                await escribirRespuestaProgresiva(document.getElementById(idPensando), htmlRespuesta, currentSister);
                 chats[currentChatId].push({ role: 'miku', html: htmlRespuesta, hermana: currentSister });
                 guardarChats();
+                const mensajeFinal = document.getElementById(idPensando);
                 if (window.MathJax) {
-                    MathJax.typesetPromise([destino]).then(() => renderizarPlotsPendientes(destino)).catch(() => renderizarPlotsPendientes(destino));
-                } else renderizarPlotsPendientes(destino);
+                    MathJax.typesetPromise([mensajeFinal]).then(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); }).catch(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); });
+                } else {
+                    renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal);
+                }
             } catch (e) {
-                const destino = document.getElementById(idPensando);
-                const msg = e && e.message ? e.message : 'No se pudo completar la solicitud.';
-                if (destino) destino.innerHTML = `<b>${escapeHtml(currentSister)}:</b> ${escapeHtml(msg)} 💙`;
-                console.error('Error /responder:', e);
+                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> No pude completar la respuesta. 💙<br><small style="color:#777">${escapeHtml(e.message || 'Error desconocido')}</small>`;
             }
         }
 
-        function escribirRespuestaProgresiva(el, html, hermana) {
-            return new Promise(resolve => {
-                const texto = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-                if (!texto) { el.innerHTML = `<b>${escapeHtml(hermana)}:</b> ${html}`; resolve(); return; }
-                el.innerHTML = `<b>${escapeHtml(hermana)}:</b> <span class="respuesta-progresiva"></span>`;
-                const span = el.querySelector('.respuesta-progresiva');
-                let i = 0;
-                const paso = Math.max(1, Math.ceil(texto.length / 90));
-                const tick = () => {
-                    span.textContent = texto.slice(0, i);
-                    i += paso;
-                    el.parentElement.scrollTop = el.parentElement.scrollHeight;
-                    if (i <= texto.length) setTimeout(tick, 12);
-                    else { el.innerHTML = `<b>${escapeHtml(hermana)}:</b> ${html}`; resolve(); }
-                };
-                tick();
-            });
+        // ========== RESPUESTAS ANIMADAS + MARKDOWN + GRÁFICAS ==========
+        function limpiarMarkdownVisual(texto) {
+            texto = texto.replace(/^#{1,6}\s+(.+)$/gm, '<div class="md-heading">$1</div>');
+            texto = texto.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            texto = texto.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
+            texto = texto.replace(/^\s*[-•]\s+/gm, '• ');
+            return texto.replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>');
         }
-
-        // ========== SISTEMA DE GRÁFICAS INTERACTIVAS (estilo Claude) ==========
+        function evaluarFormulaGrafica(formula,x) {
+            let f=String(formula).trim().replace(/\^/g,'**').replace(/\bpi\b/gi,'Math.PI').replace(/\bsqrt\s*\(/gi,'Math.sqrt(').replace(/\bsin\s*\(/gi,'Math.sin(').replace(/\bcos\s*\(/gi,'Math.cos(').replace(/\btan\s*\(/gi,'Math.tan(').replace(/\blog\s*\(/gi,'Math.log10(').replace(/\bln\s*\(/gi,'Math.log(').replace(/\bexp\s*\(/gi,'Math.exp(').replace(/\babs\s*\(/gi,'Math.abs(');
+            f=f.replace(/(\d|x|X|\))\s*(x|X|\()/g,'$1*$2').replace(/\)\s*(\d)/g,')*$1');
+            if(!/^[0-9xX+\-*/().,\sA-Za-z_]+$/.test(f)) throw new Error('Fórmula no válida');
+            return Function('x','"use strict";return ('+f+');')(x);
+        }
+        function crearEditorGrafica(el,config) {
+            const titulo=String((config.layout||{}).title||''),m=titulo.match(/f\s*\(\s*x\s*\)\s*=\s*(.+?)(?:<|$)/i);
+            if(!m)return;
+            const editor=document.createElement('details');editor.className='plot-editor';
+            editor.innerHTML=`<summary>✏️ Editar valores de la gráfica</summary><div class="plot-editor-grid"><input class="plot-formula" value="${escapeHtml(m[1].replace(/<[^>]+>/g,''))}" placeholder="Ej.: x^2 - 4x + 3"><input class="plot-xmin" type="number" value="-6" step=".5"><input class="plot-xmax" type="number" value="6" step=".5"><button type="button">Actualizar</button></div>`;
+            editor.querySelector('button').onclick=()=>{
+                try{
+                    const f=editor.querySelector('.plot-formula').value,xmin=Number(editor.querySelector('.plot-xmin').value),xmax=Number(editor.querySelector('.plot-xmax').value);
+                    if(!f||!Number.isFinite(xmin)||!Number.isFinite(xmax)||xmin>=xmax)throw 0;
+                    const xs=[],ys=[],n=80;for(let i=0;i<=n;i++){const x=xmin+(xmax-xmin)*i/n,y=evaluarFormulaGrafica(f,x);xs.push(Number(x.toFixed(6)));ys.push(Number.isFinite(y)?Number(y.toFixed(6)):null);}
+                    const nuevo=JSON.parse(JSON.stringify(config));if(!nuevo.data||!nuevo.data[0])throw 0;nuevo.data[0].x=xs;nuevo.data[0].y=ys;nuevo.layout=nuevo.layout||{};nuevo.layout.title='Gráfica de f(x) = '+f;
+                    Plotly.react(el,nuevo.data,nuevo.layout,{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']});
+                }catch(e){alert('No se pudo actualizar la gráfica. Revisa la fórmula y los valores de X.');}
+            };
+            el.parentElement.appendChild(editor);
+        }
+        function escaparAtributo(s){return String(s).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');}
+        function crearSVGMathViz(cfg){
+            const W=720,H=380, pad=55, type=String(cfg.type||'').toLowerCase();
+            const esc=escapeHtml; let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="360" xmlns="http://www.w3.org/2000/svg">`;
+            const axis=(xmin,xmax,ymin,ymax)=>{const sx=x=>pad+(x-xmin)/(xmax-xmin)*(W-2*pad),sy=y=>H-pad-(y-ymin)/(ymax-ymin)*(H-2*pad); if(xmin<=0&&xmax>=0)svg+=`<line x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${H-pad}" stroke="#78909c"/>`;if(ymin<=0&&ymax>=0)svg+=`<line x1="${pad}" y1="${sy(0)}" x2="${W-pad}" y2="${sy(0)}" stroke="#78909c"/>`;return {sx,sy};};
+            if(type==='venn'){const sets=cfg.sets||{},A=sets.A||[],B=sets.B||[],inter=(sets.intersection||A.filter(x=>B.includes(x))).map(String);svg+=`<circle cx="300" cy="185" r="105" fill="#4aa3df" fill-opacity=".28" stroke="#2a6f97" stroke-width="2"/><circle cx="420" cy="185" r="105" fill="#ef6c9c" fill-opacity=".28" stroke="#ad416b" stroke-width="2"/>`;svg+=`<text x="245" y="70" font-size="22" font-weight="700" fill="#2a6f97">A</text><text x="475" y="70" font-size="22" font-weight="700" fill="#ad416b">B</text>`;svg+=`<text x="235" y="155" font-size="14">${esc(A.filter(x=>!inter.includes(String(x))).join(', '))}</text><text x="355" y="155" font-size="14" font-weight="700">${esc(inter.join(', '))}</text><text x="475" y="155" font-size="14">${esc(B.filter(x=>!inter.includes(String(x))).join(', '))}</text>`;svg+=`<text x="360" y="330" text-anchor="middle" font-size="15" fill="#546e7a">A ∩ B = {${esc(inter.join(', '))}}</text>`;
+            }else if(type==='geometry'){const g=cfg.data||{},shape=g.shape||'triangle'; if(shape==='circle'){const r=Number(g.radius||80);svg+=`<circle cx="360" cy="190" r="${Math.min(r,130)}" fill="#4aa3df" fill-opacity=".2" stroke="#2a6f97" stroke-width="3"/><text x="360" y="190" text-anchor="middle" font-size="16">r = ${esc(g.radius)}</text>`;}else if(shape==='rectangle'){const w=Number(g.width||180),h=Number(g.height||100);svg+=`<rect x="${(W-w)/2}" y="${(H-h)/2}" width="${w}" height="${h}" fill="#4aa3df" fill-opacity=".18" stroke="#2a6f97" stroke-width="3"/><text x="360" y="${(H-h)/2-10}" text-anchor="middle">${esc(g.width)}</text><text x="${(W+w)/2+15}" y="${H/2}" transform="rotate(90 ${(W+w)/2+15} ${H/2})" text-anchor="middle">${esc(g.height)}</text>`;}else{svg+=`<polygon points="360,65 245,285 475,285" fill="#4aa3df" fill-opacity=".18" stroke="#2a6f97" stroke-width="3"/><text x="360" y="48" text-anchor="middle">A</text><text x="225" y="305">B</text><text x="485" y="305">C</text>`;}}
+            else{const data=cfg.data||{},xmin=Number(data.xmin??-6),xmax=Number(data.xmax??6),ymin=Number(data.ymin??-6),ymax=Number(data.ymax??6);const {sx,sy}=axis(xmin,xmax,ymin,ymax);const points=data.points||[];if(type==='points'){points.forEach(p=>{const x=Number(p[0]),y=Number(p[1]);svg+=`<circle cx="${sx(x)}" cy="${sy(y)}" r="6" fill="#4aa3df"/><text x="${sx(x)+9}" y="${sy(y)-9}" font-size="13">(${esc(x)}, ${esc(y)})</text>`;});}else if(type==='vectors'){(data.vectors||[]).forEach(v=>{const x=Number(v[0]),y=Number(v[1]);const aid='arrow'+Math.random().toString(36).slice(2);svg+=`<defs><marker id="${aid}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4aa3df"/></marker></defs>`;svg+=`<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(y)}" stroke="#4aa3df" stroke-width="3" marker-end="url(#${aid})"/>`;});}else if(type==='inequality'){const poly=data.region||[];if(poly.length)svg+=`<polygon points="${poly.map(p=>`${sx(p[0])},${sy(p[1])}`).join(' ')}" fill="#4aa3df" fill-opacity=".25" stroke="#2a6f97"/>`;}
+            }
+            return svg+'</svg>';
+        }
+        function renderMathVizCard(el,cfg){
+            const title=cfg.title||'Representación matemática';el.innerHTML=`<div class="mathviz-title">📐 ${escapeHtml(title)}</div><div class="mathviz-canvas">${crearSVGMathViz(cfg)}</div><div class="mathviz-note">Representación visual interactiva para comprender el ejercicio.</div>`;
+            const ed=document.createElement('details');ed.className='mathviz-editor';const type=String(cfg.type||'').toLowerCase();
+            let extra='';if(type==='function')extra=`<input class="mv-formula" value="${escaparAtributo(cfg.formula||'x^2')}" placeholder="f(x) = ..."><input class="mv-xmin" type="number" value="${Number(cfg.xmin??-6)}"><input class="mv-xmax" type="number" value="${Number(cfg.xmax??6)}">`;
+            else if(type==='venn')extra=`<input class="mv-a" value="${escaparAtributo((cfg.sets?.A||[]).join(','))}" placeholder="A: 1,2,3"><input class="mv-b" value="${escaparAtributo((cfg.sets?.B||[]).join(','))}" placeholder="B: 3,4,5">`;
+            else extra=`<textarea class="mv-json">${escapeHtml(JSON.stringify(cfg,null,2))}</textarea>`;
+            ed.innerHTML=`<summary>✏️ Editar representación</summary><div class="mathviz-editor-grid">${extra}<button type="button">Actualizar</button></div>`;ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else nuevo=JSON.parse(ed.querySelector('.mv-json').value);renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los datos.');}};el.appendChild(ed);
+        }
         function procesarRespuestaConGraficos(texto) {
-            // Buscar bloques ```plotly ... ```
-            return texto.replace(/```plotly\s*([\s\S]*?)```/gi, function(match, jsonStr) {
-                const id = 'plot-' + Math.random().toString(36).substr(2, 9);
-                // Guardamos el JSON en un atributo data para renderizarlo después
-                return `<div class="plotly-placeholder" id="${id}" data-plotly='${jsonStr.replace(/'/g, "&#39;")}'>
-                    <div style="padding:30px;text-align:center;color:#2a6f97;">📊 Cargando gráfica interactiva...</div>
-                </div>`;
+            const graficas=[],visuals=[],studies=[];
+            let limpio=String(texto??'').replace(/\r/g,'');
+            const extraer=(regex,lista,prefijo)=>{limpio=limpio.replace(regex,(m,j)=>{const i=lista.length;lista.push(String(j).trim());return `@@@${prefijo}_${i}@@@`;});};
+            extraer(/```\s*plotly\s*\n?([\s\S]*?)```/gi,graficas,'PLOT');
+            extraer(/```\s*mathviz\s*\n?([\s\S]*?)```/gi,visuals,'MV');
+            extraer(/```\s*studyviz\s*\n?([\s\S]*?)```/gi,studies,'SV');
+            // También acepta ```json si el JSON contiene una estructura Plotly válida.
+            limpio=limpio.replace(/```\s*json\s*\n?([\s\S]*?)```/gi,(m,j)=>{
+                const t=String(j).trim();
+                try{const o=JSON.parse(t);if(o&&Array.isArray(o.data)&&(o.layout||o.config)){const i=graficas.length;graficas.push(t);return `@@@PLOT_${i}@@@`;}}catch(e){}
+                return m;
+            });
+            limpio=limpiarMarkdownVisual(limpio);
+            const attr=v=>String(v).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${attr(json)}'>📊 Cargando gráfica interactiva...</div>`);});
+            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${attr(json)}'>📐 Cargando representación...</div>`);});
+            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${attr(json)}'>🧠 Cargando material de estudio...</div>`);});
+            return limpio;
+        }
+        function renderizarMathVizPendientes(contenedor){contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-mathviz'));el.className='mathviz-card';renderMathVizCard(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar la representación matemática.</div>';}});}
+        async function escribirRespuestaProgresiva(el,html,hermana) {
+            const tmp=document.createElement('div');tmp.innerHTML=html;const textoPlano=tmp.innerText||tmp.textContent||'';
+            el.innerHTML=`<b>${escapeHtml(hermana)}:</b>`;const span=document.createElement('span');el.appendChild(span);
+            if(!textoPlano.trim()){el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;return;}
+            const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;
+            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);chatDiv.scrollTop=chatDiv.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
+            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;chatDiv.scrollTop=chatDiv.scrollHeight;
+        }
+        function renderizarPlotsPendientes(contenedor,reintento=0) {
+            const pendientes=contenedor.querySelectorAll('.plotly-placeholder[data-plotly]');
+            if(!pendientes.length)return;
+            if(!window.Plotly){if(reintento<20)setTimeout(()=>renderizarPlotsPendientes(contenedor,reintento+1),300);return;}
+            pendientes.forEach(el=>{
+                if(el.dataset.renderizado==='1')return;
+                try{
+                    const config=JSON.parse(el.getAttribute('data-plotly'));
+                    el.innerHTML='';el.classList.remove('plotly-placeholder');el.classList.add('plotly-graph-div');el.dataset.renderizado='1';
+                    Plotly.newPlot(el,config.data||[],config.layout||{},{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>crearEditorGrafica(el,config)).catch(err=>{el.dataset.renderizado='';el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica.</div>';console.warn('Error Plotly:',err);});
+                }catch(err){el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica. (JSON inválido)</div>';console.warn('Error Plotly:',err);}
             });
         }
 
-        function renderizarPlotsPendientes(contenedor) {
-            if (!window.Plotly) return;
-            const placeholders = contenedor.querySelectorAll('.plotly-placeholder[data-plotly]');
-            placeholders.forEach(el => {
-                try {
-                    const raw = el.getAttribute('data-plotly');
-                    const config = JSON.parse(raw);
-                    // Limpiar el placeholder
-                    el.innerHTML = '';
-                    el.classList.remove('plotly-placeholder');
-                    el.classList.add('plotly-graph-div');
-                    Plotly.newPlot(el, config.data || [], config.layout || {}, {
-                        responsive: true,
-                        displayModeBar: true,
-                        modeBarButtonsToRemove: ['lasso2d', 'select2d']
-                    });
-                } catch (err) {
-                    el.innerHTML = `<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">
-                        No se pudo renderizar la gráfica. (Error de formato)
-                    </div>`;
-                    console.warn('Error Plotly:', err);
-                }
-            });
+        // ========== 21 HERRAMIENTAS VISUALES DE ESTUDIO ==========
+        function studyvizEsc(v){return escapeHtml(String(v??''));}
+        function studyvizRender(el,cfg){
+            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';let body='';
+            if(['conceptmap','mindmap','hierarchy','knowledge','relations'].includes(type)){
+                const root=d.root||d.central||d.title||title,nodes=d.nodes||d.branches||d.items||[];
+                body='<div class="studyviz-center"><div class="studyviz-node">'+studyvizEsc(root)+'</div></div><div class="studyviz-grid">'+nodes.map((n,i)=>{const name=typeof n==='string'?n:(n.name||n.title||'Concepto'),children=typeof n==='object'?(n.children||n.items||[]):[];return '<div class="studyviz-item"><div class="studyviz-node">'+studyvizEsc(name)+'</div>'+(children.length?'<div>'+children.map(c=>'<span class="studyviz-chip">'+studyvizEsc(typeof c==='string'?c:c.name||c.title)+'</span>').join('')+'</div>':'')+(n.relation?'<div class="studyviz-arrow">↕ '+studyvizEsc(n.relation)+'</div>':'')+'</div>';}).join('')+'</div>';
+            }else if(type==='timeline'){body='<div class="studyviz-timeline">'+(d.items||d.events||[]).map(x=>'<div class="studyviz-time"><b>'+studyvizEsc(x.date||x.year||'Fecha')+'</b><div>'+studyvizEsc(x.title||x.event||'')+'</div><small>'+studyvizEsc(x.description||x.detail||'')+'</small></div>').join('')+'</div>';
+            }else if(type==='compare'||type==='matrix'){body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+(d.columns||d.categories||[]).map(c=>'<th>'+studyvizEsc(c)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows||d.items||[]).map(r=>'<tr><th>'+studyvizEsc(r.name||r.title||'')+'</th>'+(r.values||r.data||[]).map(v=>'<td>'+studyvizEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+            }else if(type==='causeeffect'){body='<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>'+(d.causes||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div><div class="studyviz-item"><b>Hecho</b><div class="studyviz-node">'+studyvizEsc(d.effect||d.problem||'')+'</div></div><div class="studyviz-item"><b>Consecuencias</b>'+(d.consequences||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div></div>';
+            }else if(type==='process'||type==='cycle'){const items=d.steps||d.stages||d.items||[];body='<div class="studyviz-grid">'+items.map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.title||x.name||'Etapa')+'</b><div>'+studyvizEsc(x.description||x.detail||x)+'</div></div>'+(i<items.length-1?'<div class="studyviz-arrow">'+(type==='cycle'?'↓':'→')+'</div>':'')).join('')+'</div>';
+            }else if(['flashcards','quiz','exam','practice'].includes(type)){const qs=d.questions||d.cards||d.items||[];body='<div class="studyviz-grid">'+qs.map((q,i)=>{const front=q.question||q.front||q.title||('Pregunta '+(i+1)),ans=q.answer||q.back||q.solution||'';return '<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(front)+'</b><div class="studyviz-actions"><button type="button" onclick="this.parentElement.parentElement.querySelector(\'.studyviz-answer\').style.display=\'block\'">'+(type==='flashcards'?'Voltear':'Ver respuesta')+'</button></div><div class="studyviz-answer">'+studyvizEsc(ans)+'</div></div>';}).join('')+'</div>';
+            }else if(type==='procedure'){body='<div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.step||x.title||'Paso')+'</b><div>'+studyvizEsc(x.explanation||x.detail||'')+'</div>'+(x.status?'<span class="studyviz-chip">'+studyvizEsc(x.status)+'</span>':'')+'</div>').join('')+'</div>';
+            }else if(type==='summary'||type==='studyguide'){body='<div class="studyviz-grid">'+(d.sections||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.title||x.name||'Idea clave')+'</b><div>'+studyvizEsc(x.text||x.description||x.detail||'')+'</div></div>').join('')+'</div>';
+            }else if(type==='studyplan'){body='<div class="studyviz-grid">'+(d.sessions||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.day||x.date||'Sesión')+' — '+studyvizEsc(x.topic||x.title||'Tema')+'</b><div>'+studyvizEsc(x.tasks||x.activities||x.detail||'')+'</div></div>').join('')+'</div>';
+            }else if(type==='lab'){body='<div class="studyviz-item"><b>Experimento / simulación</b><div>'+studyvizEsc(d.objective||'')+'</div><div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-node">'+(i+1)+'. '+studyvizEsc(x)+'</div>').join('')+'</div><div style="margin-top:10px">Resultado esperado: '+studyvizEsc(d.result||'')+'</div></div>';
+            }else if(type==='progress'){body='<div class="studyviz-grid">'+(d.items||[]).map(x=>{const p=Math.max(0,Math.min(100,Number(x.percent||0)));return '<div class="studyviz-item"><b>'+studyvizEsc(x.topic||x.title||'Tema')+'</b><div class="studyviz-meter"><span style="width:'+p+'%"></span></div><small>'+p+'%</small></div>';}).join('')+'</div>';
+            }else body='<div class="studyviz-item">'+studyvizEsc(d.text||'No hay datos para mostrar.')+'</div>';
+            el.innerHTML='<div class="studyviz-head">🧠 '+studyvizEsc(title)+'</div><div class="studyviz-body">'+body+'</div><details class="studyviz-editor"><summary>✏️ Editar recurso</summary><textarea class="studyviz-json">'+studyvizEsc(JSON.stringify(cfg,null,2))+'</textarea><button type="button">Actualizar</button></details>';
+            el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRender(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('No se pudo actualizar. Revisa el JSON.');}};
         }
+        function renderizarStudyVizPendientes(contenedor){contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRender(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso de estudio.</div>';}});}
 
         if (currentSister !== "Miku") {
             const fotos = { "Ichika": "ichika.jpg", "Nino": "nino.jpg", "Miku": "miku.webp", "Yotsuba": "yotsuba.jpg", "Itsuki": "itsuki.jpg" };
@@ -907,6 +1009,7 @@ HTML_ADMIN_CHAT = r"""
         };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #e8f5e9; display: flex; height: 100dvh; overflow: hidden; }
@@ -943,6 +1046,17 @@ HTML_ADMIN_CHAT = r"""
         .btn-back { text-decoration: none; font-size: 0.9rem; background: #e0f0ff; color: #1b5e20; padding: 8px 12px; border-radius: 5px; font-weight: bold; border: 1px solid #28a745; }
         .aviso-codigo { background: #fff3cd; color: #856404; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; margin-top: 6px; border: 1px solid #ffc107; display: none; }
         .estado-miku { font-size: 0.8rem; color: #666; font-style: italic; padding: 5px 15px; background: #f1f8e9; border-bottom: 1px solid #c3e6cb; }
+        .typing-indicator { display:inline-flex; align-items:center; gap:4px; min-height:20px; }
+        .typing-indicator span { width:6px; height:6px; border-radius:50%; background:#28a745; animation:escribirAdmin 1.2s infinite ease-in-out; }
+        .typing-indicator span:nth-child(2){animation-delay:.15s}.typing-indicator span:nth-child(3){animation-delay:.30s}.typing-indicator span:nth-child(4){animation-delay:.45s}
+        @keyframes escribirAdmin{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-5px);opacity:1}}
+        .plotly-graph-div{margin:15px 0;border-radius:12px;overflow:hidden;border:1px solid #c3e6cb;box-shadow:0 4px 12px rgba(40,167,69,.12)}
+        .mathviz-card{margin:15px 0;border:1px solid #c3e6cb;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(40,167,69,.12);overflow:hidden}.mathviz-title{padding:11px 14px;font-weight:700;color:#1b5e20;background:#f1f8e9}.mathviz-canvas{width:100%;min-height:360px;padding:8px}.mathviz-editor{padding:10px 12px;border-top:1px solid #c3e6cb;background:#f8fff9}.mathviz-editor summary{cursor:pointer;color:#1b5e20;font-weight:700}.mathviz-editor-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin-top:9px}.mathviz-editor input,.mathviz-editor textarea{min-width:0;padding:8px 10px;border:1px solid #b8d8bf;border-radius:8px;font-family:inherit}.mathviz-editor textarea{grid-column:1/-1;min-height:80px;resize:vertical;font-family:monospace;font-size:.82rem}.mathviz-editor button{border:0;border-radius:8px;padding:8px 13px;background:#28a745;color:#fff;cursor:pointer;font-weight:700}.mathviz-note{padding:7px 12px;font-size:.78rem;color:#607565}@media(max-width:768px){.mathviz-editor-grid{grid-template-columns:1fr 1fr}.mathviz-editor-grid button{grid-column:1/-1}}
+
+        .plot-editor{background:#f1f8e9;border:1px solid #c3e6cb;border-radius:10px;padding:10px;margin-top:8px}.plot-editor summary{cursor:pointer;color:#1b5e20;font-weight:700}
+        .plot-editor-grid{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:7px;margin-top:9px}.plot-editor input{min-width:0;padding:8px 10px;border:1px solid #b8d8bf;border-radius:8px}.plot-editor button{border:0;border-radius:8px;padding:8px 12px;background:#28a745;color:#fff;cursor:pointer;font-weight:700}
+        @media(max-width:768px){.plot-editor-grid{grid-template-columns:1fr 1fr}}
+
         @media (max-width: 768px) { .sidebar { display: none; } }
     </style>
 </head>
@@ -1104,7 +1218,86 @@ HTML_ADMIN_CHAT = r"""
         function nuevoChatDev() { 
             currentChatId = Date.now().toString(); 
             document.getElementById('chat').innerHTML = ''; 
-            iniciarConversacionEspontanea(); 
+    
+        function limpiarMarkdownAdmin(texto) {
+            texto=texto.replace(/^#{1,6}\s+(.+)$/gm,'<div style="color:#1b5e20;font-weight:700;font-size:1.05rem;margin:14px 0 7px">$1</div>');
+            texto=texto.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+            texto=texto.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g,'<em>$1</em>');
+            texto=texto.replace(/^\s*[-•]\s+/gm,'• ');
+            return texto.replace(/\n{3,}/g,'\n\n').replace(/\n/g,'<br>');
+        }
+        function escaparAtributo(s){return String(s).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');}
+        function crearSVGMathViz(cfg){
+            const W=720,H=380, pad=55, type=String(cfg.type||'').toLowerCase();
+            const esc=escapeHtml; let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="360" xmlns="http://www.w3.org/2000/svg">`;
+            const axis=(xmin,xmax,ymin,ymax)=>{const sx=x=>pad+(x-xmin)/(xmax-xmin)*(W-2*pad),sy=y=>H-pad-(y-ymin)/(ymax-ymin)*(H-2*pad); if(xmin<=0&&xmax>=0)svg+=`<line x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${H-pad}" stroke="#78909c"/>`;if(ymin<=0&&ymax>=0)svg+=`<line x1="${pad}" y1="${sy(0)}" x2="${W-pad}" y2="${sy(0)}" stroke="#78909c"/>`;return {sx,sy};};
+            if(type==='venn'){const sets=cfg.sets||{},A=sets.A||[],B=sets.B||[],inter=(sets.intersection||A.filter(x=>B.includes(x))).map(String);svg+=`<circle cx="300" cy="185" r="105" fill="#4aa3df" fill-opacity=".28" stroke="#2a6f97" stroke-width="2"/><circle cx="420" cy="185" r="105" fill="#ef6c9c" fill-opacity=".28" stroke="#ad416b" stroke-width="2"/>`;svg+=`<text x="245" y="70" font-size="22" font-weight="700" fill="#2a6f97">A</text><text x="475" y="70" font-size="22" font-weight="700" fill="#ad416b">B</text>`;svg+=`<text x="235" y="155" font-size="14">${esc(A.filter(x=>!inter.includes(String(x))).join(', '))}</text><text x="355" y="155" font-size="14" font-weight="700">${esc(inter.join(', '))}</text><text x="475" y="155" font-size="14">${esc(B.filter(x=>!inter.includes(String(x))).join(', '))}</text>`;svg+=`<text x="360" y="330" text-anchor="middle" font-size="15" fill="#546e7a">A ∩ B = {${esc(inter.join(', '))}}</text>`;
+            }else if(type==='geometry'){const g=cfg.data||{},shape=g.shape||'triangle'; if(shape==='circle'){const r=Number(g.radius||80);svg+=`<circle cx="360" cy="190" r="${Math.min(r,130)}" fill="#4aa3df" fill-opacity=".2" stroke="#2a6f97" stroke-width="3"/><text x="360" y="190" text-anchor="middle" font-size="16">r = ${esc(g.radius)}</text>`;}else if(shape==='rectangle'){const w=Number(g.width||180),h=Number(g.height||100);svg+=`<rect x="${(W-w)/2}" y="${(H-h)/2}" width="${w}" height="${h}" fill="#4aa3df" fill-opacity=".18" stroke="#2a6f97" stroke-width="3"/><text x="360" y="${(H-h)/2-10}" text-anchor="middle">${esc(g.width)}</text><text x="${(W+w)/2+15}" y="${H/2}" transform="rotate(90 ${(W+w)/2+15} ${H/2})" text-anchor="middle">${esc(g.height)}</text>`;}else{svg+=`<polygon points="360,65 245,285 475,285" fill="#4aa3df" fill-opacity=".18" stroke="#2a6f97" stroke-width="3"/><text x="360" y="48" text-anchor="middle">A</text><text x="225" y="305">B</text><text x="485" y="305">C</text>`;}}
+            else{const data=cfg.data||{},xmin=Number(data.xmin??-6),xmax=Number(data.xmax??6),ymin=Number(data.ymin??-6),ymax=Number(data.ymax??6);const {sx,sy}=axis(xmin,xmax,ymin,ymax);const points=data.points||[];if(type==='points'){points.forEach(p=>{const x=Number(p[0]),y=Number(p[1]);svg+=`<circle cx="${sx(x)}" cy="${sy(y)}" r="6" fill="#4aa3df"/><text x="${sx(x)+9}" y="${sy(y)-9}" font-size="13">(${esc(x)}, ${esc(y)})</text>`;});}else if(type==='vectors'){(data.vectors||[]).forEach(v=>{const x=Number(v[0]),y=Number(v[1]);const aid='arrow'+Math.random().toString(36).slice(2);svg+=`<defs><marker id="${aid}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4aa3df"/></marker></defs>`;svg+=`<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(y)}" stroke="#4aa3df" stroke-width="3" marker-end="url(#${aid})"/>`;});}else if(type==='inequality'){const poly=data.region||[];if(poly.length)svg+=`<polygon points="${poly.map(p=>`${sx(p[0])},${sy(p[1])}`).join(' ')}" fill="#4aa3df" fill-opacity=".25" stroke="#2a6f97"/>`;}
+            }
+            return svg+'</svg>';
+        }
+        function renderMathVizCard(el,cfg){
+            const title=cfg.title||'Representación matemática';el.innerHTML=`<div class="mathviz-title">📐 ${escapeHtml(title)}</div><div class="mathviz-canvas">${crearSVGMathViz(cfg)}</div><div class="mathviz-note">Representación visual interactiva para comprender el ejercicio.</div>`;
+            const ed=document.createElement('details');ed.className='mathviz-editor';const type=String(cfg.type||'').toLowerCase();
+            let extra='';if(type==='function')extra=`<input class="mv-formula" value="${escaparAtributo(cfg.formula||'x^2')}" placeholder="f(x) = ..."><input class="mv-xmin" type="number" value="${Number(cfg.xmin??-6)}"><input class="mv-xmax" type="number" value="${Number(cfg.xmax??6)}">`;
+            else if(type==='venn')extra=`<input class="mv-a" value="${escaparAtributo((cfg.sets?.A||[]).join(','))}" placeholder="A: 1,2,3"><input class="mv-b" value="${escaparAtributo((cfg.sets?.B||[]).join(','))}" placeholder="B: 3,4,5">`;
+            else extra=`<textarea class="mv-json">${escapeHtml(JSON.stringify(cfg,null,2))}</textarea>`;
+            ed.innerHTML=`<summary>✏️ Editar representación</summary><div class="mathviz-editor-grid">${extra}<button type="button">Actualizar</button></div>`;ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else nuevo=JSON.parse(ed.querySelector('.mv-json').value);renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los datos.');}};el.appendChild(ed);
+        }
+        function procesarRespuestaAdmin(texto) {
+            const graficas=[],bloques=[],visuals=[],studies=[];
+            texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@ADMIN_PLOT_${i}@@@`;});
+            texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@ADMIN_MV_${i}@@@`;});
+            texto=texto.replace(/```studyviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=studies.length;studies.push(j.trim());return `@@@ADMIN_SV_${i}@@@`;});
+            texto=texto.replace(/```([\w]*)\n?([\s\S]*?)```/g,(m,l,c)=>{const i=bloques.length;bloques.push({lenguaje:l,codigo:c});return `@@@ADMIN_CODE_${i}@@@`;});
+            texto=limpiarMarkdownAdmin(texto);
+            bloques.forEach((b,i)=>{const id='copiar-'+Math.floor(Math.random()*100000),codigoSeguro=b.codigo.replace(/</g,'&lt;').replace(/>/g,'&gt;'),etiqueta=b.lenguaje?`<span style="background:#28a745;color:white;padding:2px 8px;border-radius:4px;font-size:.75rem;display:inline-block;">${escapeHtml(b.lenguaje)}</span>`:'';texto=texto.replace(`@@@ADMIN_CODE_${i}@@@`,`<div style="margin:15px 0;border:1px solid #c3e6cb;border-radius:8px;overflow:hidden;"><div style="padding:8px;background:#f1f8e9;border-bottom:1px solid #c3e6cb;">${etiqueta}</div><pre style="margin:0;padding:15px;background:#fff;color:#333;overflow-x:auto;font-family:'Courier New',Courier,monospace;font-size:.9rem;"><code id="${id}">${codigoSeguro}</code></pre><div style="background:#f1f8e9;padding:8px;text-align:right;border-top:1px solid #c3e6cb;"><button onclick="copiarCodigo('${id}')" style="background:#28a745;color:#fff;border:0;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:.85rem;font-weight:bold;">📋 Copiar Código</button></div></div>`);});
+            graficas.forEach((json,i)=>{const id='admin-plot-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica...</div>`);});
+            visuals.forEach((json,i)=>{const id='admin-mv-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
+            studies.forEach((json,i)=>{const id='admin-sv-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando material...</div>`);});
+            return texto;
+        }
+        function evaluarFormulaAdmin(formula,x) {
+            let f=String(formula).trim().replace(/\^/g,'**').replace(/\bpi\b/gi,'Math.PI').replace(/\bsqrt\s*\(/gi,'Math.sqrt(').replace(/\bsin\s*\(/gi,'Math.sin(').replace(/\bcos\s*\(/gi,'Math.cos(').replace(/\btan\s*\(/gi,'Math.tan(').replace(/\blog\s*\(/gi,'Math.log10(').replace(/\bln\s*\(/gi,'Math.log(').replace(/\bexp\s*\(/gi,'Math.exp(').replace(/\babs\s*\(/gi,'Math.abs(');
+            f=f.replace(/(\d|x|X|\))\s*(x|X|\()/g,'$1*$2').replace(/\)\s*(\d)/g,')*$1');
+            if(!/^[0-9xX+\-*/().,\sA-Za-z_]+$/.test(f))throw new Error('Fórmula inválida');
+            return Function('x','"use strict";return ('+f+');')(x);
+        }
+        function renderizarPlotsAdmin(contenedor) {
+            if(!window.Plotly)return;
+            contenedor.querySelectorAll('.plotly-placeholder[data-plotly]').forEach(el=>{
+                if(el.dataset.renderizado==='1')return;
+                try{
+                    const config=JSON.parse(el.getAttribute('data-plotly'));el.innerHTML='';el.classList.remove('plotly-placeholder');el.classList.add('plotly-graph-div');el.dataset.renderizado='1';
+                    Plotly.newPlot(el,config.data||[],config.layout||{},{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>{
+                        const title=String((config.layout||{}).title||''),m=title.match(/f\s*\(\s*x\s*\)\s*=\s*(.+?)(?:<|$)/i);if(!m)return;
+                        const editor=document.createElement('details');editor.className='plot-editor';editor.innerHTML=`<summary>✏️ Editar valores de la gráfica</summary><div class="plot-editor-grid"><input class="plot-formula" value="${escapeHtml(m[1].replace(/<[^>]+>/g,''))}" placeholder="Ej.: x^2 - 4x + 3"><input class="plot-xmin" type="number" value="-6" step=".5"><input class="plot-xmax" type="number" value="6" step=".5"><button type="button">Actualizar</button></div>`;
+                        editor.querySelector('button').onclick=()=>{try{const f=editor.querySelector('.plot-formula').value,xmin=Number(editor.querySelector('.plot-xmin').value),xmax=Number(editor.querySelector('.plot-xmax').value);if(!f||!Number.isFinite(xmin)||!Number.isFinite(xmax)||xmin>=xmax)throw 0;const xs=[],ys=[],n=80;for(let i=0;i<=n;i++){const x=xmin+(xmax-xmin)*i/n,y=evaluarFormulaAdmin(f,x);xs.push(Number(x.toFixed(6)));ys.push(Number.isFinite(y)?Number(y.toFixed(6)):null);}const nuevo=JSON.parse(JSON.stringify(config));if(!nuevo.data||!nuevo.data[0])throw 0;nuevo.data[0].x=xs;nuevo.data[0].y=ys;nuevo.layout=nuevo.layout||{};nuevo.layout.title='Gráfica de f(x) = '+f;Plotly.react(el,nuevo.data,nuevo.layout,{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']});}catch(e){alert('No se pudo actualizar la gráfica. Revisa la fórmula y los valores de X.');}};
+                        el.parentElement.appendChild(editor);
+                    });
+                }catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo renderizar la gráfica.</div>';}
+            });
+        }
+        async function escribirRespuestaAdminProgresiva(el,html) {
+            const tmp=document.createElement('div');tmp.innerHTML=html;const textoPlano=tmp.innerText||tmp.textContent||'';el.innerHTML='<b>Miku Admin:</b>';const span=document.createElement('span');el.appendChild(span);
+            const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
+            el.innerHTML='<b>Miku Admin:</b><br><br>'+html;document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
+        }
+
+        // ========== 21 HERRAMIENTAS VISUALES TAMBIÉN EN MIKU ADMIN ==========
+        function renderizarStudyVizAdminPendientes(contenedor){contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRenderAdmin(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso.</div>';}});}
+        function studyvizRenderAdmin(el,cfg){
+            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';let body='';const esc=escapeHtml;
+            if(type==='timeline'){body='<div class="studyviz-timeline">'+(d.items||d.events||[]).map(x=>'<div class="studyviz-time"><b>'+esc(x.date||x.year||'Fecha')+'</b><div>'+esc(x.title||x.event||'')+'</div><small>'+esc(x.description||x.detail||'')+'</small></div>').join('')+'</div>';}
+            else if(type==='compare'||type==='matrix'){body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+(d.columns||[]).map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows||[]).map(r=>'<tr><th>'+esc(r.name||r.title||'')+'</th>'+(r.values||[]).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+            else if(type==='causeeffect'){body='<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>'+(d.causes||[]).map(x=>'<div class="studyviz-node">'+esc(x)+'</div>').join('')+'</div><div class="studyviz-item"><b>Hecho</b><div class="studyviz-node">'+esc(d.effect||d.problem||'')+'</div></div><div class="studyviz-item"><b>Consecuencias</b>'+(d.consequences||[]).map(x=>'<div class="studyviz-node">'+esc(x)+'</div>').join('')+'</div></div>';}
+            else {const root=d.root||d.central||title,items=d.nodes||d.branches||d.items||d.steps||d.sections||[];body='<div class="studyviz-center"><div class="studyviz-node">'+esc(root)+'</div></div><div class="studyviz-grid">'+items.map((x,i)=>{const name=typeof x==='string'?x:(x.name||x.title||x.topic||x.day||('Elemento '+(i+1))),sub=typeof x==='object'?(x.description||x.detail||x.text||x.tasks||''):'';return '<div class="studyviz-item"><b>'+esc(name)+'</b><div>'+esc(sub)+'</div></div>';}).join('')+'</div>';}
+            el.innerHTML='<div class="studyviz-head">💻 '+esc(title)+'</div><div class="studyviz-body">'+body+'</div><details class="studyviz-editor"><summary>✏️ Editar recurso</summary><textarea class="studyviz-json">'+esc(JSON.stringify(cfg,null,2))+'</textarea><button type="button">Actualizar</button></details>';
+            el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRenderAdmin(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('JSON inválido.');}};
+        }
+
+        iniciarConversacionEspontanea(); 
         }
         
         function cargarChat(id) { 
@@ -1178,7 +1371,7 @@ HTML_ADMIN_CHAT = r"""
             document.getElementById('avisoCodigo').style.display = 'none';
             chatDiv.scrollTop = chatDiv.scrollHeight;
             const idPensando = 'pensando-' + Date.now();
-            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>Miku Admin:</b> Analizando... ⌨️</div>`;
+            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>Miku Admin:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`;
             guardarChats();
             try {
                 const formData = new FormData();
@@ -1186,18 +1379,12 @@ HTML_ADMIN_CHAT = r"""
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/admin/responder_dev', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
                 const data = await response.json();
-                let respuestaHTML = data.respuesta;
-                respuestaHTML = respuestaHTML.replace(/```([\w]*)\n?([\s\S]*?)```/g, (match, lenguaje, codigo) => {
-                    const idBoton = 'copiar-' + Math.floor(Math.random() * 100000);
-                    const codigoSeguro = codigo.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    const etiqueta = lenguaje ? `<span style="background:#28a745;color:white;padding:2px 8px;border-radius:4px;font-size:0.75rem;margin-bottom:5px;display:inline-block;">${lenguaje}</span>` : '';
-                    return `<div style="margin: 15px 0; border: 1px solid #c3e6cb; border-radius: 8px; overflow: hidden;"><div style="padding:8px;background:#f1f8e9;border-bottom:1px solid #c3e6cb;">${etiqueta}</div><pre style="margin: 0; padding: 15px; background: #ffffff; color: #333; overflow-x: auto; font-family: 'Courier New', Courier, monospace; font-size: 0.9rem;"><code id="${idBoton}">${codigoSeguro}</code></pre><div style="background: #f1f8e9; padding: 8px; text-align: right; border-top: 1px solid #c3e6cb;"><button onclick="copiarCodigo('${idBoton}')" style="background: #28a745; color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 0.85rem; font-weight: bold;">📋 Copiar Código</button></div></div>`;
-                });
-                document.getElementById(idPensando).innerHTML = `<b>Miku Admin:</b><br><br>${respuestaHTML}`;
-                chatDiv.scrollTop = chatDiv.scrollHeight;
+                let respuestaHTML = procesarRespuestaAdmin(data.respuesta);
+                await escribirRespuestaAdminProgresiva(document.getElementById(idPensando), respuestaHTML);
                 chats[currentChatId].push({ role: 'miku', html: respuestaHTML });
                 guardarChats();
-                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).catch(() => {});
+                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }).catch(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); });
+                else { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }
             } catch (e) {
                 document.getElementById(idPensando).innerHTML = `<b>Miku Admin:</b> Error de conexión. 💙`;
             } finally {
@@ -1635,7 +1822,7 @@ def responder_dev():
             lista_rep = "\n".join([f"- {r['texto']} (por {r['usuario']})" for r in REPORTES_USUARIOS])
             analisis_reportes = f"\n\nReportes para analizar:\n{lista_rep}"
     prompt_dev = PROMPT_PERSONALIDAD_ADMIN
-    prompt_dev += "\n\nIMPORTANTE: Evita repetir frases frecuentes. No preguntes por su día si ya lo hiciste recientemente. Sé cariñosa de forma natural y variada."
+    prompt_dev += "\n\n" + HERRAMIENTAS_ESTUDIO_21 + "\n\nIMPORTANTE: Evita repetir frases frecuentes. No preguntes por su día si ya lo hiciste recientemente. Sé cariñosa de forma natural y variada.\nSi el creador pide una gráfica, puedes generarla usando un bloque ```plotly``` con JSON válido. Incluye en el título la fórmula como \"Gráfica de f(x) = ...\" para activar el editor interactivo."
     if contenido_archivos:
         prompt_dev += "\n\nArchivos o memoria:\n" + contenido_archivos
     if analisis_reportes:
@@ -1651,7 +1838,10 @@ def responder_dev():
             temperature=0.78,
             max_tokens=8000
         )
-        respuesta = re.sub(r'\*\*(.*?)\*\*', r'\1', completion.choices[0].message.content)
+        respuesta = completion.choices[0].message.content
+        respuesta = re.sub(r'\*\*(.*?)\*\*', r'\1', respuesta)
+        respuesta = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)', r'\1', respuesta)
+        respuesta = re.sub(r'^#{1,6}\s+', '', respuesta, flags=re.MULTILINE)
         if any(k in mensaje.lower() for k in ["recuerda", "me gusta", "mi proyecto", "mi nombre", "soy ", "trabajo en", "estudio"]):
             MEMORIA_ADMIN['datos'] = (MEMORIA_ADMIN.get('datos', "") + f" {mensaje}.").strip()
         return jsonify({"respuesta": respuesta})
@@ -1676,8 +1866,6 @@ def responder():
     if len(mensaje) > 2000:
         return jsonify({"respuesta": "Tu mensaje es muy largo. 💙"})
 
-    if es_peticion_de_codigo(mensaje):
-        return jsonify({"respuesta": f"Lo siento mucho... 🥺 Yo y mis hermanas aún no podemos generar código. Esa función está solo para el modo administrador. Pero estoy aquí para ayudarte con estudios, matemáticas, física, química, inglés o cualquier tema de colegio y universidad. 💙"})
     if es_riesgo_autolesion(mensaje):
         return jsonify({"respuesta": "Escúchame un momento, por favor... 💙<br><br>Sé que ahora mismo todo se siente muy oscuro...<br><br>Por favor, busca ayuda profesional de inmediato:<br>🇵🇪 <b>Perú:</b> Línea 113 (opción 5) o 0800-4-1212<br>🇪🇸 <b>España:</b> 024<br>🇲🇽 <b>México:</b> 800 911 2000<br><br>No estás solo/a. Te quiero mucho. 💙🌸"})
     if es_contenido_inapropiado(mensaje):
@@ -1715,20 +1903,20 @@ def responder():
 
     # Construcción del prompt según el tipo de petición
     if es_investigacion:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 2800
         instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
     elif es_mate or es_estudio:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 3500
         instruccion = (
             "Resuelve o explica de forma perfecta, paso a paso, como una profesora excelente. "
             "Usa LaTeX para TODAS las fórmulas ($...$ o $$...$$). "
             "Justifica cada paso y muestra de dónde sale la respuesta final. "
-            "Si necesita gráfico, describe o genera código matplotlib listo para usar."
+            "Si necesita una representación visual, genera el bloque ```plotly```, ```mathviz``` o ```studyviz``` apropiado; no generes código matplotlib para el usuario."
         )
     else:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 900
         instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana."
 
@@ -1771,9 +1959,10 @@ def responder():
             temperature=0.55 if (es_mate or es_investigacion) else 0.75,
             max_tokens=max_tokens_respuesta
         )
-        respuesta_cruda = re.sub(r'\*\*(.*?)\*\*', r'\1', completion.choices[0].message.content)
-        respuesta_cruda = re.sub(r'(?m)^\s*\*\s+', '• ', respuesta_cruda)
-        # No limpiar demasiado para no romper LaTeX
+        respuesta_cruda = completion.choices[0].message.content
+        respuesta_cruda = re.sub(r'\*\*(.*?)\*\*', r'\1', respuesta_cruda)
+        respuesta_cruda = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)', r'\1', respuesta_cruda)
+        respuesta_cruda = re.sub(r'^#{1,6}\s+', '', respuesta_cruda, flags=re.MULTILINE)
         respuesta_final = respuesta_cruda.strip()
 
         # Si es investigación y hay imágenes, el modelo ya las tiene en contexto; opcionalmente las añadimos al final
@@ -1800,8 +1989,7 @@ def responder():
             historiales[user_id][hermana] = historial_chat[-MAX_TURNOS * 2:]
         return jsonify({"respuesta": respuesta_final})
     except Exception as e:
-        app.logger.exception('Error en /responder')
-        return jsonify({"respuesta": f"No pude completar la respuesta. Error del servidor: {str(e)[:500]}"}), 500
+        return jsonify({"respuesta": "Hubo un pequeño problema de conexión. ¿Puedes intentar de nuevo? Estoy aquí. 💙"})
 
 @app.errorhandler(429)
 def ratelimit_handler(e):
