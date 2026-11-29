@@ -361,6 +361,40 @@ REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
 7. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
 """
 
+# ==========================================
+# NUEVAS FUNCIONES EDUCATIVAS — 21 HERRAMIENTAS
+# ==========================================
+HERRAMIENTAS_ESTUDIO_21 = """
+Además de responder texto, puedes transformar la información en material de estudio visual usando bloques ```studyviz``` con JSON válido. Estas 21 herramientas están disponibles para las cinco hermanas y cada una debe mantener su especialidad al explicar el contenido:
+1. conceptmap: mapa conceptual.
+2. mindmap: mapa mental.
+3. timeline: línea de tiempo.
+4. compare: cuadro comparativo.
+5. causeeffect: causas y consecuencias.
+6. process: proceso paso a paso.
+7. cycle: ciclo de etapas.
+8. hierarchy: árbol jerárquico.
+9. flashcards: tarjetas de estudio.
+10. quiz: mini cuestionario.
+11. exam: simulador de examen.
+12. practice: práctica progresiva.
+13. procedure: revisión visual de procedimientos.
+14. summary: resumen visual por ideas clave.
+15. studyguide: ficha de estudio.
+16. matrix: matriz de conceptos.
+17. relations: red de relaciones.
+18. knowledge: mapa de conocimientos.
+19. studyplan: plan de estudio.
+20. lab: simulación visual de laboratorio o experimento seguro.
+21. progress: panel de progreso.
+
+Formato:
+```studyviz
+{"type":"conceptmap","title":"Título","data":{...}}
+```
+No inventes datos. Usa información proporcionada, archivos disponibles o investigación realizada. Si el usuario pide una investigación, organiza primero las ideas principales y después crea el recurso visual cuando sea útil. Si pide un mapa conceptual, mapa mental, línea de tiempo, cuadro comparativo u otro recurso de esta lista, genéralo directamente cuando tengas información suficiente. Todos los recursos deben ser editables desde la interfaz.
+"""
+
 PROMPT_PERSONALIDAD_ADMIN = (
     "Eres Miku Nakano, la asistente de desarrollo y administradora del creador. "
     "Tienes una personalidad humana, cálida, cariñosa y natural. Eres dulce, afectuosa, gentil, comprensiva, atenta y sincera. "
@@ -434,6 +468,8 @@ HTML = r"""
         .mathviz-editor button { border:0; border-radius:8px; padding:8px 13px; background:#4aa3df; color:#fff; cursor:pointer; font-weight:700; }
         .mathviz-note { padding:7px 12px; font-size:.78rem; color:#5d7180; }
         @media(max-width:768px){.mathviz-editor-grid{grid-template-columns:1fr 1fr}.mathviz-editor-grid button{grid-column:1/-1}}
+        .studyviz-card{margin:15px 0;border:1px solid #d8e7f0;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(60,100,130,.12);overflow:hidden}.studyviz-head{padding:12px 15px;background:#f4f9fc;color:#2a6f97;font-weight:700}.studyviz-body{padding:14px}.studyviz-node{display:inline-block;padding:9px 12px;border:1px solid #b9ddec;border-radius:10px;background:#fff;margin:5px;font-weight:600}.studyviz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.studyviz-item{padding:10px;border:1px solid #e1e9ee;border-radius:10px;background:#fbfdff}.studyviz-arrow{text-align:center;color:#607d8b;font-size:1.2rem;padding:4px}.studyviz-table{width:100%;border-collapse:collapse}.studyviz-table th,.studyviz-table td{border:1px solid #dfe7ec;padding:8px;text-align:left}.studyviz-table th{background:#f4f9fc}.studyviz-chip{display:inline-block;padding:5px 8px;margin:3px;border-radius:999px;background:#eef7fb}.studyviz-actions{margin-top:10px;display:flex;gap:7px;flex-wrap:wrap}.studyviz-actions button,.studyviz-editor button{border:0;border-radius:8px;padding:8px 11px;background:#4aa3df;color:#fff;cursor:pointer;font-weight:600}.studyviz-answer{display:none;margin-top:8px;padding:9px;background:#f4f9fc;border-radius:8px}.studyviz-editor{margin:0 14px 14px;padding:9px;background:#f8fbff;border:1px solid #d8e7f0;border-radius:10px}.studyviz-editor summary{cursor:pointer;font-weight:700;color:#2a6f97}.studyviz-editor textarea{width:100%;min-height:120px;margin-top:8px;padding:9px;border:1px solid #b9ddec;border-radius:8px;font-family:monospace;font-size:.82rem}.studyviz-editor button{margin-top:7px}.studyviz-timeline{border-left:3px solid #4aa3df;margin:8px 15px;padding-left:15px}.studyviz-time{margin:0 0 12px;padding:9px;border:1px solid #d8e7f0;border-radius:10px;background:#fff}.studyviz-time b{color:#2a6f97}.studyviz-center{text-align:center}.studyviz-meter{height:12px;background:#e9eef2;border-radius:999px;overflow:hidden}.studyviz-meter>span{display:block;height:100%;background:#4aa3df}@media(max-width:768px){.studyviz-grid{grid-template-columns:1fr}}
+
 
         .plotly-placeholder { background: #f8fbff; padding: 20px; text-align: center; color: #2a6f97; border-radius: 10px; margin: 10px 0; }
         .typing-indicator { display:inline-flex; align-items:center; gap:4px; min-height:20px; }
@@ -447,6 +483,8 @@ HTML = r"""
         .plot-editor input { min-width:0; padding:8px 10px; border:1px solid #c9dff0; border-radius:8px; outline:none; }
         .plot-editor button { border:0; border-radius:8px; padding:8px 12px; background:#4aa3df; color:#fff; cursor:pointer; font-weight:700; }
         @media(max-width:768px){.plot-editor-grid{grid-template-columns:1fr 1fr}}
+        .studyviz-card{margin:15px 0;border:1px solid #c3e6cb;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(60,100,130,.12);overflow:hidden}.studyviz-head{padding:12px 15px;background:#f1f8e9;color:#1b5e20;font-weight:700}.studyviz-body{padding:14px}.studyviz-node{display:inline-block;padding:9px 12px;border:1px solid #b8d8bf;border-radius:10px;background:#fff;margin:5px;font-weight:600}.studyviz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.studyviz-item{padding:10px;border:1px solid #e1e9ee;border-radius:10px;background:#fbfdff}.studyviz-arrow{text-align:center;color:#607d8b;font-size:1.2rem;padding:4px}.studyviz-table{width:100%;border-collapse:collapse}.studyviz-table th,.studyviz-table td{border:1px solid #dfe7ec;padding:8px;text-align:left}.studyviz-table th{background:#f1f8e9}.studyviz-chip{display:inline-block;padding:5px 8px;margin:3px;border-radius:999px;background:#e8f5e9}.studyviz-actions{margin-top:10px;display:flex;gap:7px;flex-wrap:wrap}.studyviz-actions button,.studyviz-editor button{border:0;border-radius:8px;padding:8px 11px;background:#28a745;color:#fff;cursor:pointer;font-weight:600}.studyviz-answer{display:none;margin-top:8px;padding:9px;background:#f1f8e9;border-radius:8px}.studyviz-editor{margin:0 14px 14px;padding:9px;background:#f8fbff;border:1px solid #c3e6cb;border-radius:10px}.studyviz-editor summary{cursor:pointer;font-weight:700;color:#1b5e20}.studyviz-editor textarea{width:100%;min-height:120px;margin-top:8px;padding:9px;border:1px solid #b8d8bf;border-radius:8px;font-family:monospace;font-size:.82rem}.studyviz-editor button{margin-top:7px}.studyviz-timeline{border-left:3px solid #28a745;margin:8px 15px;padding-left:15px}.studyviz-time{margin:0 0 12px;padding:9px;border:1px solid #c3e6cb;border-radius:10px;background:#fff}.studyviz-time b{color:#1b5e20}.studyviz-center{text-align:center}.studyviz-meter{height:12px;background:#e9eef2;border-radius:999px;overflow:hidden}.studyviz-meter>span{display:block;height:100%;background:#28a745}@media(max-width:768px){.studyviz-grid{grid-template-columns:1fr}}
+
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f7ff; display: flex; height: 100dvh; overflow: hidden; }
@@ -838,7 +876,7 @@ HTML = r"""
                 guardarChats();
                 const mensajeFinal = document.getElementById(idPensando);
                 if (window.MathJax) {
-                    MathJax.typesetPromise([mensajeFinal]).then(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); }).catch(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); });
+                    MathJax.typesetPromise([mensajeFinal]).then(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); }).catch(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); });
                 } else {
                     renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal);
                 }
@@ -907,10 +945,14 @@ HTML = r"""
         }
         function renderizarMathVizPendientes(contenedor){contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-mathviz'));el.className='mathviz-card';renderMathVizCard(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar la representación matemática.</div>';}});}
         function procesarRespuestaConGraficos(texto) {
-            const graficas=[];
+            const graficas=[],visuals=[],studies=[];
             texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@PLOT_${i}@@@`;});
+            texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@MV_${i}@@@`;});
+            texto=texto.replace(/```studyviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=studies.length;studies.push(j.trim());return `@@@SV_${i}@@@`;});
             texto=limpiarMarkdownVisual(texto);
             graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
+            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
+            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando material de estudio...</div>`);});
             return texto;
         }
         async function escribirRespuestaProgresiva(el,html,hermana) {
@@ -931,6 +973,29 @@ HTML = r"""
                 }catch(err){el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica. (Error de formato)</div>';console.warn('Error Plotly:',err);}
             });
         }
+
+        // ========== 21 HERRAMIENTAS VISUALES DE ESTUDIO ==========
+        function studyvizEsc(v){return escapeHtml(String(v??''));}
+        function studyvizRender(el,cfg){
+            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';let body='';
+            if(['conceptmap','mindmap','hierarchy','knowledge','relations'].includes(type)){
+                const root=d.root||d.central||d.title||title,nodes=d.nodes||d.branches||d.items||[];
+                body='<div class="studyviz-center"><div class="studyviz-node">'+studyvizEsc(root)+'</div></div><div class="studyviz-grid">'+nodes.map((n,i)=>{const name=typeof n==='string'?n:(n.name||n.title||'Concepto'),children=typeof n==='object'?(n.children||n.items||[]):[];return '<div class="studyviz-item"><div class="studyviz-node">'+studyvizEsc(name)+'</div>'+(children.length?'<div>'+children.map(c=>'<span class="studyviz-chip">'+studyvizEsc(typeof c==='string'?c:c.name||c.title)+'</span>').join('')+'</div>':'')+(n.relation?'<div class="studyviz-arrow">↕ '+studyvizEsc(n.relation)+'</div>':'')+'</div>';}).join('')+'</div>';
+            }else if(type==='timeline'){body='<div class="studyviz-timeline">'+(d.items||d.events||[]).map(x=>'<div class="studyviz-time"><b>'+studyvizEsc(x.date||x.year||'Fecha')+'</b><div>'+studyvizEsc(x.title||x.event||'')+'</div><small>'+studyvizEsc(x.description||x.detail||'')+'</small></div>').join('')+'</div>';
+            }else if(type==='compare'||type==='matrix'){body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+(d.columns||d.categories||[]).map(c=>'<th>'+studyvizEsc(c)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows||d.items||[]).map(r=>'<tr><th>'+studyvizEsc(r.name||r.title||'')+'</th>'+(r.values||r.data||[]).map(v=>'<td>'+studyvizEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+            }else if(type==='causeeffect'){body='<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>'+(d.causes||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div><div class="studyviz-item"><b>Hecho</b><div class="studyviz-node">'+studyvizEsc(d.effect||d.problem||'')+'</div></div><div class="studyviz-item"><b>Consecuencias</b>'+(d.consequences||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div></div>';
+            }else if(type==='process'||type==='cycle'){const items=d.steps||d.stages||d.items||[];body='<div class="studyviz-grid">'+items.map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.title||x.name||'Etapa')+'</b><div>'+studyvizEsc(x.description||x.detail||x)+'</div></div>'+(i<items.length-1?'<div class="studyviz-arrow">'+(type==='cycle'?'↓':'→')+'</div>':'')).join('')+'</div>';
+            }else if(['flashcards','quiz','exam','practice'].includes(type)){const qs=d.questions||d.cards||d.items||[];body='<div class="studyviz-grid">'+qs.map((q,i)=>{const front=q.question||q.front||q.title||('Pregunta '+(i+1)),ans=q.answer||q.back||q.solution||'';return '<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(front)+'</b><div class="studyviz-actions"><button type="button" onclick="this.parentElement.parentElement.querySelector(\'.studyviz-answer\').style.display=\'block\'">'+(type==='flashcards'?'Voltear':'Ver respuesta')+'</button></div><div class="studyviz-answer">'+studyvizEsc(ans)+'</div></div>';}).join('')+'</div>';
+            }else if(type==='procedure'){body='<div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.step||x.title||'Paso')+'</b><div>'+studyvizEsc(x.explanation||x.detail||'')+'</div>'+(x.status?'<span class="studyviz-chip">'+studyvizEsc(x.status)+'</span>':'')+'</div>').join('')+'</div>';
+            }else if(type==='summary'||type==='studyguide'){body='<div class="studyviz-grid">'+(d.sections||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.title||x.name||'Idea clave')+'</b><div>'+studyvizEsc(x.text||x.description||x.detail||'')+'</div></div>').join('')+'</div>';
+            }else if(type==='studyplan'){body='<div class="studyviz-grid">'+(d.sessions||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.day||x.date||'Sesión')+' — '+studyvizEsc(x.topic||x.title||'Tema')+'</b><div>'+studyvizEsc(x.tasks||x.activities||x.detail||'')+'</div></div>').join('')+'</div>';
+            }else if(type==='lab'){body='<div class="studyviz-item"><b>Experimento / simulación</b><div>'+studyvizEsc(d.objective||'')+'</div><div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-node">'+(i+1)+'. '+studyvizEsc(x)+'</div>').join('')+'</div><div style="margin-top:10px">Resultado esperado: '+studyvizEsc(d.result||'')+'</div></div>';
+            }else if(type==='progress'){body='<div class="studyviz-grid">'+(d.items||[]).map(x=>{const p=Math.max(0,Math.min(100,Number(x.percent||0)));return '<div class="studyviz-item"><b>'+studyvizEsc(x.topic||x.title||'Tema')+'</b><div class="studyviz-meter"><span style="width:'+p+'%"></span></div><small>'+p+'%</small></div>';}).join('')+'</div>';
+            }else body='<div class="studyviz-item">'+studyvizEsc(d.text||'No hay datos para mostrar.')+'</div>';
+            el.innerHTML='<div class="studyviz-head">🧠 '+studyvizEsc(title)+'</div><div class="studyviz-body">'+body+'</div><details class="studyviz-editor"><summary>✏️ Editar recurso</summary><textarea class="studyviz-json">'+studyvizEsc(JSON.stringify(cfg,null,2))+'</textarea><button type="button">Actualizar</button></details>';
+            el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRender(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('No se pudo actualizar. Revisa el JSON.');}};
+        }
+        function renderizarStudyVizPendientes(contenedor){contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRender(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso de estudio.</div>';}});}
 
         if (currentSister !== "Miku") {
             const fotos = { "Ichika": "ichika.jpg", "Nino": "nino.jpg", "Miku": "miku.webp", "Yotsuba": "yotsuba.jpg", "Itsuki": "itsuki.jpg" };
@@ -1204,14 +1269,16 @@ HTML_ADMIN_CHAT = r"""
             ed.innerHTML=`<summary>✏️ Editar representación</summary><div class="mathviz-editor-grid">${extra}<button type="button">Actualizar</button></div>`;ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else nuevo=JSON.parse(ed.querySelector('.mv-json').value);renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los datos.');}};el.appendChild(ed);
         }
         function procesarRespuestaAdmin(texto) {
-            const graficas=[],bloques=[],visuals=[];
+            const graficas=[],bloques=[],visuals=[],studies=[];
             texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@ADMIN_PLOT_${i}@@@`;});
             texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@ADMIN_MV_${i}@@@`;});
+            texto=texto.replace(/```studyviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=studies.length;studies.push(j.trim());return `@@@ADMIN_SV_${i}@@@`;});
             texto=texto.replace(/```([\w]*)\n?([\s\S]*?)```/g,(m,l,c)=>{const i=bloques.length;bloques.push({lenguaje:l,codigo:c});return `@@@ADMIN_CODE_${i}@@@`;});
             texto=limpiarMarkdownAdmin(texto);
             bloques.forEach((b,i)=>{const id='copiar-'+Math.floor(Math.random()*100000),codigoSeguro=b.codigo.replace(/</g,'&lt;').replace(/>/g,'&gt;'),etiqueta=b.lenguaje?`<span style="background:#28a745;color:white;padding:2px 8px;border-radius:4px;font-size:.75rem;display:inline-block;">${escapeHtml(b.lenguaje)}</span>`:'';texto=texto.replace(`@@@ADMIN_CODE_${i}@@@`,`<div style="margin:15px 0;border:1px solid #c3e6cb;border-radius:8px;overflow:hidden;"><div style="padding:8px;background:#f1f8e9;border-bottom:1px solid #c3e6cb;">${etiqueta}</div><pre style="margin:0;padding:15px;background:#fff;color:#333;overflow-x:auto;font-family:'Courier New',Courier,monospace;font-size:.9rem;"><code id="${id}">${codigoSeguro}</code></pre><div style="background:#f1f8e9;padding:8px;text-align:right;border-top:1px solid #c3e6cb;"><button onclick="copiarCodigo('${id}')" style="background:#28a745;color:#fff;border:0;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:.85rem;font-weight:bold;">📋 Copiar Código</button></div></div>`);});
             graficas.forEach((json,i)=>{const id='admin-plot-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica...</div>`);});
             visuals.forEach((json,i)=>{const id='admin-mv-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
+            studies.forEach((json,i)=>{const id='admin-sv-'+Math.random().toString(36).slice(2,10);texto=texto.replace(`@@@ADMIN_SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando material...</div>`);});
             return texto;
         }
         function evaluarFormulaAdmin(formula,x) {
@@ -1239,6 +1306,18 @@ HTML_ADMIN_CHAT = r"""
             const tmp=document.createElement('div');tmp.innerHTML=html;const textoPlano=tmp.innerText||tmp.textContent||'';el.innerHTML='<b>Miku Admin:</b>';const span=document.createElement('span');el.appendChild(span);
             const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
             el.innerHTML='<b>Miku Admin:</b><br><br>'+html;document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
+        }
+
+        // ========== 21 HERRAMIENTAS VISUALES TAMBIÉN EN MIKU ADMIN ==========
+        function renderizarStudyVizAdminPendientes(contenedor){contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRenderAdmin(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso.</div>';}});}
+        function studyvizRenderAdmin(el,cfg){
+            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';let body='';const esc=escapeHtml;
+            if(type==='timeline'){body='<div class="studyviz-timeline">'+(d.items||d.events||[]).map(x=>'<div class="studyviz-time"><b>'+esc(x.date||x.year||'Fecha')+'</b><div>'+esc(x.title||x.event||'')+'</div><small>'+esc(x.description||x.detail||'')+'</small></div>').join('')+'</div>';}
+            else if(type==='compare'||type==='matrix'){body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+(d.columns||[]).map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows||[]).map(r=>'<tr><th>'+esc(r.name||r.title||'')+'</th>'+(r.values||[]).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+            else if(type==='causeeffect'){body='<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>'+(d.causes||[]).map(x=>'<div class="studyviz-node">'+esc(x)+'</div>').join('')+'</div><div class="studyviz-item"><b>Hecho</b><div class="studyviz-node">'+esc(d.effect||d.problem||'')+'</div></div><div class="studyviz-item"><b>Consecuencias</b>'+(d.consequences||[]).map(x=>'<div class="studyviz-node">'+esc(x)+'</div>').join('')+'</div></div>';}
+            else {const root=d.root||d.central||title,items=d.nodes||d.branches||d.items||d.steps||d.sections||[];body='<div class="studyviz-center"><div class="studyviz-node">'+esc(root)+'</div></div><div class="studyviz-grid">'+items.map((x,i)=>{const name=typeof x==='string'?x:(x.name||x.title||x.topic||x.day||('Elemento '+(i+1))),sub=typeof x==='object'?(x.description||x.detail||x.text||x.tasks||''):'';return '<div class="studyviz-item"><b>'+esc(name)+'</b><div>'+esc(sub)+'</div></div>';}).join('')+'</div>';}
+            el.innerHTML='<div class="studyviz-head">💻 '+esc(title)+'</div><div class="studyviz-body">'+body+'</div><details class="studyviz-editor"><summary>✏️ Editar recurso</summary><textarea class="studyviz-json">'+esc(JSON.stringify(cfg,null,2))+'</textarea><button type="button">Actualizar</button></details>';
+            el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRenderAdmin(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('JSON inválido.');}};
         }
 
         iniciarConversacionEspontanea(); 
@@ -1327,8 +1406,8 @@ HTML_ADMIN_CHAT = r"""
                 await escribirRespuestaAdminProgresiva(document.getElementById(idPensando), respuestaHTML);
                 chats[currentChatId].push({ role: 'miku', html: respuestaHTML });
                 guardarChats();
-                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); }).catch(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); });
-                else { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); }
+                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }).catch(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); });
+                else { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }
             } catch (e) {
                 document.getElementById(idPensando).innerHTML = `<b>Miku Admin:</b> Error de conexión. 💙`;
             } finally {
@@ -1766,7 +1845,7 @@ def responder_dev():
             lista_rep = "\n".join([f"- {r['texto']} (por {r['usuario']})" for r in REPORTES_USUARIOS])
             analisis_reportes = f"\n\nReportes para analizar:\n{lista_rep}"
     prompt_dev = PROMPT_PERSONALIDAD_ADMIN
-    prompt_dev += "\n\nIMPORTANTE: Evita repetir frases frecuentes. No preguntes por su día si ya lo hiciste recientemente. Sé cariñosa de forma natural y variada.\nSi el creador pide una gráfica, puedes generarla usando un bloque ```plotly``` con JSON válido. Incluye en el título la fórmula como \"Gráfica de f(x) = ...\" para activar el editor interactivo."
+    prompt_dev += "\n\n" + HERRAMIENTAS_ESTUDIO_21 + "\n\nIMPORTANTE: Evita repetir frases frecuentes. No preguntes por su día si ya lo hiciste recientemente. Sé cariñosa de forma natural y variada.\nSi el creador pide una gráfica, puedes generarla usando un bloque ```plotly``` con JSON válido. Incluye en el título la fórmula como \"Gráfica de f(x) = ...\" para activar el editor interactivo."
     if contenido_archivos:
         prompt_dev += "\n\nArchivos o memoria:\n" + contenido_archivos
     if analisis_reportes:
@@ -1849,20 +1928,20 @@ def responder():
 
     # Construcción del prompt según el tipo de petición
     if es_investigacion:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 2800
         instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
     elif es_mate or es_estudio:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 3500
         instruccion = (
             "Resuelve o explica de forma perfecta, paso a paso, como una profesora excelente. "
             "Usa LaTeX para TODAS las fórmulas ($...$ o $$...$$). "
             "Justifica cada paso y muestra de dónde sale la respuesta final. "
-            "Si necesita gráfico, describe o genera código matplotlib listo para usar."
+            "Si necesita una representación visual, genera el bloque ```plotly```, ```mathviz``` o ```studyviz``` apropiado; no generes código matplotlib para el usuario."
         )
     else:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 900
         instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana."
 
