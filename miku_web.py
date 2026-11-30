@@ -392,7 +392,7 @@ Formato:
 ```studyviz
 {"type":"conceptmap","title":"Título","data":{...}}
 ```
-No inventes datos. Usa información proporcionada, archivos disponibles o investigación realizada. Si el usuario pide una investigación, organiza primero las ideas principales y después crea el recurso visual cuando sea útil. Si pide un mapa conceptual, mapa mental, línea de tiempo, cuadro comparativo u otro recurso de esta lista, genéralo directamente cuando tengas información suficiente. Todos los recursos deben ser editables desde la interfaz.
+No inventes datos. Usa información proporcionada, archivos disponibles o investigación realizada. Si el usuario pide una investigación, organiza primero las ideas principales y después crea el recurso visual cuando sea útil. Si pide un mapa conceptual, mapa mental, línea de tiempo, cuadro comparativo u otro recurso de esta lista, genéralo directamente cuando tengas información suficiente. NUNCA dejes campos principales, listas o secciones vacías: completa el recurso con la información disponible en la respuesta, archivo o investigación. Para mapas conceptuales/mentales usa un concepto central y al menos 4-6 ramas con explicación; para líneas de tiempo usa los acontecimientos disponibles con fecha, título y descripción; para cuadros comparativos/matrices usa columnas y filas completas; para causas y consecuencias incluye causas, hecho/problema y consecuencias; para procesos/ciclos incluye todas las etapas en orden. No inventes datos: si una parte no puede determinarse con la información disponible, indícalo claramente en el recurso. Los recursos matemáticos pueden ser editados desde la interfaz; los recursos de investigación, letras y ciencias no matemáticas deben mostrarse completos y sin lápiz de edición.
 """
 
 PROMPT_PERSONALIDAD_ADMIN = (
@@ -869,19 +869,39 @@ HTML = r"""
                 formData.append('hermana', currentSister);
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    const textoError = await response.text();
+                    throw new Error(`El servidor respondió con HTTP ${response.status}. ${textoError.slice(0, 180)}`);
+                }
                 const data = await response.json();
-                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
-                await escribirRespuestaProgresiva(document.getElementById(idPensando), htmlRespuesta, currentSister);
+                if (!response.ok) throw new Error(data.respuesta || data.error || `Error del servidor (${response.status}).`);
+                if (!data || typeof data.respuesta !== 'string') throw new Error('El servidor no devolvió una respuesta válida.');
+                const htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
+                const destino = document.getElementById(idPensando);
+                if (!destino) throw new Error('No se encontró el mensaje de respuesta.');
+                await escribirRespuestaProgresiva(destino, htmlRespuesta, currentSister);
                 chats[currentChatId].push({ role: 'miku', html: htmlRespuesta, hermana: currentSister });
                 guardarChats();
-                const mensajeFinal = document.getElementById(idPensando);
                 if (window.MathJax) {
-                    MathJax.typesetPromise([mensajeFinal]).then(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); }).catch(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); });
+                    MathJax.typesetPromise([destino]).then(() => {
+                        renderizarPlotsPendientes(destino);
+                        renderizarMathVizPendientes(destino);
+                        renderizarStudyVizPendientes(destino);
+                    }).catch(() => {
+                        renderizarPlotsPendientes(destino);
+                        renderizarMathVizPendientes(destino);
+                        renderizarStudyVizPendientes(destino);
+                    });
                 } else {
-                    renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal);
+                    renderizarPlotsPendientes(destino);
+                    renderizarMathVizPendientes(destino);
+                    renderizarStudyVizPendientes(destino);
                 }
             } catch (e) {
-                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> Lo siento, hubo un problema de conexión. 💙`;
+                const destino = document.getElementById(idPensando);
+                if (destino) destino.innerHTML = `<b>${escapeHtml(currentSister)}:</b> No pude completar la respuesta. ${escapeHtml(e && e.message ? e.message : 'Revisa la conexión e inténtalo de nuevo.')} 💙`;
+                console.error('Error /responder:', e);
             }
         }
 
@@ -934,15 +954,6 @@ HTML = r"""
             else extra=`<textarea class="mv-json">${escapeHtml(JSON.stringify(cfg,null,2))}</textarea>`;
             ed.innerHTML=`<summary>✏️ Editar representación</summary><div class="mathviz-editor-grid">${extra}<button type="button">Actualizar</button></div>`;ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else nuevo=JSON.parse(ed.querySelector('.mv-json').value);renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los datos.');}};el.appendChild(ed);
         }
-        function procesarRespuestaConGraficos(texto) {
-            const graficas=[],visuals=[];
-            texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@PLOT_${i}@@@`;});
-            texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@MV_${i}@@@`;});
-            texto=limpiarMarkdownVisual(texto);
-            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
-            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
-            return texto;
-        }
         function renderizarMathVizPendientes(contenedor){contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-mathviz'));el.className='mathviz-card';renderMathVizCard(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar la representación matemática.</div>';}});}
         function procesarRespuestaConGraficos(texto) {
             const graficas=[],visuals=[],studies=[];
@@ -960,8 +971,8 @@ HTML = r"""
             el.innerHTML=`<b>${escapeHtml(hermana)}:</b>`;const span=document.createElement('span');el.appendChild(span);
             if(!textoPlano.trim()){el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;return;}
             const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;
-            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);chatDiv.scrollTop=chatDiv.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
-            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;chatDiv.scrollTop=chatDiv.scrollHeight;
+            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);const contenedorChat=el.closest('#chat')||el.parentElement;if(contenedorChat){contenedorChat.scrollTop=contenedorChat.scrollHeight;}await new Promise(r=>setTimeout(r,velocidad));}
+            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;const contenedorChat=el.closest('#chat')||el.parentElement;if(contenedorChat){contenedorChat.scrollTop=contenedorChat.scrollHeight;}
         }
         function renderizarPlotsPendientes(contenedor) {
             if(!window.Plotly)return;
@@ -977,23 +988,77 @@ HTML = r"""
         // ========== 21 HERRAMIENTAS VISUALES DE ESTUDIO ==========
         function studyvizEsc(v){return escapeHtml(String(v??''));}
         function studyvizRender(el,cfg){
-            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';let body='';
+            const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';
+            const arr=v=>Array.isArray(v)?v:(v==null||v===''?[]:[v]);
+            const txt=(v,fallback='')=>{
+                if(v==null||v==='')return fallback;
+                if(typeof v==='string'||typeof v==='number')return String(v);
+                if(typeof v==='object')return String(v.text??v.description??v.detail??v.name??v.title??v.topic??v.label??fallback);
+                return fallback;
+            };
+            const list=(...vals)=>{for(const v of vals){const a=arr(v);if(a.length)return a;}return[];};
+            const itemName=(x,i,label='Elemento')=>txt(x?.name??x?.title??x?.topic??x?.label??x?.event??x?.concept,typeof x==='string'?x:`${label} ${i+1}`);
+            const itemDesc=(x)=>txt(x?.description??x?.detail??x?.text??x?.explanation??x?.definition??x?.content,'');
+            const renderList=(items)=>items.map((x,i)=>`<div class="studyviz-item"><b>${studyvizEsc(itemName(x,i))}</b>${itemDesc(x)?`<div>${studyvizEsc(itemDesc(x))}</div>`:''}</div>`).join('');
+            let body='';
             if(['conceptmap','mindmap','hierarchy','knowledge','relations'].includes(type)){
-                const root=d.root||d.central||d.title||title,nodes=d.nodes||d.branches||d.items||[];
-                body='<div class="studyviz-center"><div class="studyviz-node">'+studyvizEsc(root)+'</div></div><div class="studyviz-grid">'+nodes.map((n,i)=>{const name=typeof n==='string'?n:(n.name||n.title||'Concepto'),children=typeof n==='object'?(n.children||n.items||[]):[];return '<div class="studyviz-item"><div class="studyviz-node">'+studyvizEsc(name)+'</div>'+(children.length?'<div>'+children.map(c=>'<span class="studyviz-chip">'+studyvizEsc(typeof c==='string'?c:c.name||c.title)+'</span>').join('')+'</div>':'')+(n.relation?'<div class="studyviz-arrow">↕ '+studyvizEsc(n.relation)+'</div>':'')+'</div>';}).join('')+'</div>';
-            }else if(type==='timeline'){body='<div class="studyviz-timeline">'+(d.items||d.events||[]).map(x=>'<div class="studyviz-time"><b>'+studyvizEsc(x.date||x.year||'Fecha')+'</b><div>'+studyvizEsc(x.title||x.event||'')+'</div><small>'+studyvizEsc(x.description||x.detail||'')+'</small></div>').join('')+'</div>';
-            }else if(type==='compare'||type==='matrix'){body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+(d.columns||d.categories||[]).map(c=>'<th>'+studyvizEsc(c)+'</th>').join('')+'</tr></thead><tbody>'+(d.rows||d.items||[]).map(r=>'<tr><th>'+studyvizEsc(r.name||r.title||'')+'</th>'+(r.values||r.data||[]).map(v=>'<td>'+studyvizEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-            }else if(type==='causeeffect'){body='<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>'+(d.causes||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div><div class="studyviz-item"><b>Hecho</b><div class="studyviz-node">'+studyvizEsc(d.effect||d.problem||'')+'</div></div><div class="studyviz-item"><b>Consecuencias</b>'+(d.consequences||[]).map(x=>'<div class="studyviz-node">'+studyvizEsc(x)+'</div>').join('')+'</div></div>';
-            }else if(type==='process'||type==='cycle'){const items=d.steps||d.stages||d.items||[];body='<div class="studyviz-grid">'+items.map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.title||x.name||'Etapa')+'</b><div>'+studyvizEsc(x.description||x.detail||x)+'</div></div>'+(i<items.length-1?'<div class="studyviz-arrow">'+(type==='cycle'?'↓':'→')+'</div>':'')).join('')+'</div>';
-            }else if(['flashcards','quiz','exam','practice'].includes(type)){const qs=d.questions||d.cards||d.items||[];body='<div class="studyviz-grid">'+qs.map((q,i)=>{const front=q.question||q.front||q.title||('Pregunta '+(i+1)),ans=q.answer||q.back||q.solution||'';return '<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(front)+'</b><div class="studyviz-actions"><button type="button" onclick="this.parentElement.parentElement.querySelector(\'.studyviz-answer\').style.display=\'block\'">'+(type==='flashcards'?'Voltear':'Ver respuesta')+'</button></div><div class="studyviz-answer">'+studyvizEsc(ans)+'</div></div>';}).join('')+'</div>';
-            }else if(type==='procedure'){body='<div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-item"><b>'+(i+1)+'. '+studyvizEsc(x.step||x.title||'Paso')+'</b><div>'+studyvizEsc(x.explanation||x.detail||'')+'</div>'+(x.status?'<span class="studyviz-chip">'+studyvizEsc(x.status)+'</span>':'')+'</div>').join('')+'</div>';
-            }else if(type==='summary'||type==='studyguide'){body='<div class="studyviz-grid">'+(d.sections||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.title||x.name||'Idea clave')+'</b><div>'+studyvizEsc(x.text||x.description||x.detail||'')+'</div></div>').join('')+'</div>';
-            }else if(type==='studyplan'){body='<div class="studyviz-grid">'+(d.sessions||d.items||[]).map(x=>'<div class="studyviz-item"><b>'+studyvizEsc(x.day||x.date||'Sesión')+' — '+studyvizEsc(x.topic||x.title||'Tema')+'</b><div>'+studyvizEsc(x.tasks||x.activities||x.detail||'')+'</div></div>').join('')+'</div>';
-            }else if(type==='lab'){body='<div class="studyviz-item"><b>Experimento / simulación</b><div>'+studyvizEsc(d.objective||'')+'</div><div class="studyviz-grid">'+(d.steps||[]).map((x,i)=>'<div class="studyviz-node">'+(i+1)+'. '+studyvizEsc(x)+'</div>').join('')+'</div><div style="margin-top:10px">Resultado esperado: '+studyvizEsc(d.result||'')+'</div></div>';
-            }else if(type==='progress'){body='<div class="studyviz-grid">'+(d.items||[]).map(x=>{const p=Math.max(0,Math.min(100,Number(x.percent||0)));return '<div class="studyviz-item"><b>'+studyvizEsc(x.topic||x.title||'Tema')+'</b><div class="studyviz-meter"><span style="width:'+p+'%"></span></div><small>'+p+'%</small></div>';}).join('')+'</div>';
-            }else body='<div class="studyviz-item">'+studyvizEsc(d.text||'No hay datos para mostrar.')+'</div>';
-            el.innerHTML='<div class="studyviz-head">🧠 '+studyvizEsc(title)+'</div><div class="studyviz-body">'+body+'</div><details class="studyviz-editor"><summary>✏️ Editar recurso</summary><textarea class="studyviz-json">'+studyvizEsc(JSON.stringify(cfg,null,2))+'</textarea><button type="button">Actualizar</button></details>';
-            el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRender(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('No se pudo actualizar. Revisa el JSON.');}};
+                const root=txt(d.root??d.central??d.main??d.idea??d.title,title);
+                const nodes=list(d.nodes,d.branches,d.items,d.concepts,d.topics,d.sections);
+                body=`<div class="studyviz-center"><div class="studyviz-node">${studyvizEsc(root)}</div></div><div class="studyviz-grid">`;
+                body+=nodes.map((n,i)=>{
+                    const name=itemName(n,i,'Concepto'),children=list(n?.children,n?.items,n?.subconcepts,n?.branches);
+                    let extra=children.length?`<div>${children.map(c=>`<span class="studyviz-chip">${studyvizEsc(txt(c))}</span>`).join('')}</div>`:'';
+                    const relation=txt(n?.relation??n?.relationship,'');
+                    if(relation)extra+=`<div class="studyviz-arrow">↕ ${studyvizEsc(relation)}</div>`;
+                    const desc=itemDesc(n);if(desc)extra+=`<div>${studyvizEsc(desc)}</div>`;
+                    return `<div class="studyviz-item"><div class="studyviz-node">${studyvizEsc(name)}</div>${extra}</div>`;
+                }).join('');
+                body+='</div>';
+            }else if(type==='timeline'){
+                const items=list(d.items,d.events,d.acontecimientos,d.milestones);
+                body='<div class="studyviz-timeline">'+items.map((x,i)=>`<div class="studyviz-time"><b>${studyvizEsc(txt(x?.date??x?.year??x?.fecha,`Fecha ${i+1}`))}</b><div>${studyvizEsc(itemName(x,i,'Acontecimiento'))}</div><small>${studyvizEsc(itemDesc(x)||txt(x?.summary,'Sin descripción'))}</small></div>`).join('')+'</div>';
+            }else if(type==='compare'||type==='matrix'){
+                const cols=list(d.columns,d.categories,d.fields,d.headers);
+                const rows=list(d.rows,d.items,d.data);
+                body='<div style="overflow:auto"><table class="studyviz-table"><thead><tr><th>Concepto</th>'+cols.map(c=>`<th>${studyvizEsc(txt(c))}</th>`).join('')+'</tr></thead><tbody>'+rows.map((r,i)=>{const vals=list(r?.values,r?.data,r?.cells,r?.comparisons);return `<tr><th>${studyvizEsc(itemName(r,i,'Concepto'))}</th>`+cols.map((_,j)=>`<td>${studyvizEsc(txt(vals[j], '—'))}</td>`).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+            }else if(type==='causeeffect'){
+                const causes=list(d.causes,d.causas,d.reasons,d.factores);
+                const effect=txt(d.effect??d.problem??d.hecho??d.problema??d.central??d.main,'Hecho o problema principal');
+                const consequences=list(d.consequences,d.consecuencias,d.effects,d.efectos,d.results,d.resultados);
+                body=`<div class="studyviz-grid"><div class="studyviz-item"><b>Causas</b>${causes.map(x=>`<div class="studyviz-node">${studyvizEsc(txt(x))}</div>`).join('')}</div><div class="studyviz-item"><b>Hecho / problema</b><div class="studyviz-node">${studyvizEsc(effect)}</div></div><div class="studyviz-item"><b>Consecuencias</b>${consequences.map(x=>`<div class="studyviz-node">${studyvizEsc(txt(x))}</div>`).join('')}</div></div>`;
+            }else if(type==='process'||type==='cycle'){
+                const items=list(d.steps,d.stages,d.items,d.etapas,d.pasos);
+                body='<div class="studyviz-grid">'+items.map((x,i)=>`<div class="studyviz-item"><b>${i+1}. ${studyvizEsc(itemName(x,i,'Etapa'))}</b><div>${studyvizEsc(itemDesc(x)||txt(x))}</div></div>${i<items.length-1?`<div class="studyviz-arrow">${type==='cycle'?'↓':'→'}</div>`:''}`).join('')+'</div>';
+            }else if(['flashcards','quiz','exam','practice'].includes(type)){
+                const qs=list(d.questions,d.cards,d.items);
+                body='<div class="studyviz-grid">'+qs.map((q,i)=>{const front=txt(q?.question??q?.front??q?.title,`Pregunta ${i+1}`),ans=txt(q?.answer??q?.back??q?.solution??q?.respuesta,'Sin respuesta disponible');return `<div class="studyviz-item"><b>${i+1}. ${studyvizEsc(front)}</b><div class="studyviz-actions"><button type="button" onclick="this.parentElement.parentElement.querySelector('.studyviz-answer').style.display='block'">${type==='flashcards'?'Voltear':'Ver respuesta'}</button></div><div class="studyviz-answer">${studyvizEsc(ans)}</div></div>`;}).join('')+'</div>';
+            }else if(type==='procedure'){
+                const steps=list(d.steps,d.pasos);
+                body='<div class="studyviz-grid">'+steps.map((x,i)=>`<div class="studyviz-item"><b>${i+1}. ${studyvizEsc(txt(x?.step??x?.title??x?.name,`Paso ${i+1}`))}</b><div>${studyvizEsc(txt(x?.explanation??x?.detail??x?.description,'Sin explicación disponible'))}</div>${txt(x?.status,'')?`<span class="studyviz-chip">${studyvizEsc(txt(x?.status))}</span>`:''}</div>`).join('')+'</div>';
+            }else if(type==='summary'||type==='studyguide'){
+                const items=list(d.sections,d.items,d.points,d.keyIdeas);
+                body='<div class="studyviz-grid">'+renderList(items)+'</div>';
+            }else if(type==='studyplan'){
+                const items=list(d.sessions,d.items,d.days);
+                body='<div class="studyviz-grid">'+items.map((x,i)=>`<div class="studyviz-item"><b>${studyvizEsc(txt(x?.day??x?.date,`Sesión ${i+1}`))} — ${studyvizEsc(txt(x?.topic??x?.title,'Tema'))}</b><div>${studyvizEsc(txt(x?.tasks??x?.activities??x?.detail??x?.description,'Actividades no especificadas'))}</div></div>`).join('')+'</div>';
+            }else if(type==='lab'){
+                const steps=list(d.steps,d.stages,d.items);
+                body=`<div class="studyviz-item"><b>Experimento / simulación</b><div>${studyvizEsc(txt(d.objective??d.objetivo,'Objetivo no especificado'))}</div><div class="studyviz-grid">${steps.map((x,i)=>`<div class="studyviz-node">${i+1}. ${studyvizEsc(txt(x))}</div>`).join('')}</div><div style="margin-top:10px">Resultado esperado: ${studyvizEsc(txt(d.result??d.resultado,'No especificado'))}</div></div>`;
+            }else if(type==='progress'){
+                const items=list(d.items,d.topics);
+                body='<div class="studyviz-grid">'+items.map(x=>{const p=Math.max(0,Math.min(100,Number(x?.percent??x?.percentage??0)));return `<div class="studyviz-item"><b>${studyvizEsc(txt(x?.topic??x?.title,'Tema'))}</b><div class="studyviz-meter"><span style="width:${p}%"></span></div><small>${p}%</small></div>`;}).join('')+'</div>';
+            }else{
+                body=`<div class="studyviz-item">${studyvizEsc(txt(d.text??d.description??d.content,'No hay datos para mostrar.'))}</div>`;
+            }
+            const mathTypes=['venn','sets','geometry','points','vectors','vector','function','graph','equation','inequality','statistics','coordinate','coordinates','analyticgeometry','trigonometry','probability'];
+            const esMatematico=cfg.math===true||String(cfg.subject||cfg.category||'').toLowerCase().includes('mat')||mathTypes.includes(type);
+            el.innerHTML=`<div class="studyviz-head">🧠 ${studyvizEsc(title)}</div><div class="studyviz-body">${body}</div>`;
+            if(esMatematico){
+                const ed=document.createElement('details');ed.className='studyviz-editor';
+                ed.innerHTML=`<summary>✏️ Editar representación matemática</summary><textarea class="studyviz-json">${studyvizEsc(JSON.stringify(cfg,null,2))}</textarea><button type="button">Actualizar</button>`;
+                el.appendChild(ed);
+                ed.querySelector('button').onclick=()=>{try{studyvizRender(el,JSON.parse(ed.querySelector('.studyviz-json').value));}catch(e){alert('No se pudo actualizar. Revisa el JSON.');}};
+            }
         }
         function renderizarStudyVizPendientes(contenedor){contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRender(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso de estudio.</div>';}});}
 
