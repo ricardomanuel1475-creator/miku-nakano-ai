@@ -89,7 +89,36 @@ def es_contenido_inapropiado(texto):
     return any(p in normalizar_texto(texto) for p in ["porno", "xxx", "onlyfans", "hentai", "como matar a", "drogas ilegales", "como fabricar explosivos", "como hackear"])
 
 def es_peticion_de_codigo(texto):
-    # La generación de código está habilitada para las cinco hermanas y Miku Admin.
+    """Detecta si el usuario realmente pide generar código de programación.
+    Evita falsos positivos con palabras normales como 'función' matemática."""
+    t = texto.lower()
+    
+    # Palabras que claramente indican pedido de código
+    palabras_fuertes = [
+        "genera el código", "generame el codigo", "escribe el código", "escribe el codigo",
+        "hazme un programa", "crea un script", "código en python", "codigo en python",
+        "código en javascript", "codigo en js", "hazme una función en", "crea una función en",
+        "programa en python", "app en flask", "página web con", "html y css",
+        "necesito el código de", "quiero el código completo", "genera una api"
+    ]
+    if any(p in t for p in palabras_fuertes):
+        return True
+    
+    # Si menciona lenguajes de programación + palabras de creación
+    lenguajes = ["python", "javascript", "html", "css", "sql", "java", "c++", "php", "react", "flask"]
+    acciones = ["genera", "crea", "escribe", "hazme", "programa", "script", "código", "codigo"]
+    
+    tiene_lenguaje = any(l in t for l in lenguajes)
+    tiene_accion = any(a in t for a in acciones)
+    
+    # Solo es código si hay lenguaje + acción de crear, y NO es claramente un ejercicio de matemáticas
+    if tiene_lenguaje and tiene_accion:
+        # Excluir si es claramente matemáticas
+        mate_keywords = ["grafica", "gráfica", "ecuación", "ecuacion", "resuelve", "derivada", "integral", "función f", "f(x)", "punto de corte"]
+        if any(m in t for m in mate_keywords):
+            return False
+        return True
+    
     return False
 
 def es_peticion_de_investigacion(texto):
@@ -329,7 +358,7 @@ REGLAS ABSOLUTAS PARA AYUDA ESCOLAR Y UNIVERSITARIA (OBLIGATORIAS):
    - Sé completa pero organizada.
    - En investigaciones puedes incluir imágenes relevantes (el sistema las añade).
 
-7. Puedes generar código de programación cuando el usuario lo solicite. Explica el código con claridad y entrégalo completo cuando sea necesario.
+7. NUNCA generes código de programación (solo Miku Admin puede hacerlo).
 """
 
 # ==========================================
@@ -840,11 +869,8 @@ HTML = r"""
                 formData.append('hermana', currentSister);
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
-                const raw = await response.text();
-                let data;
-                try { data = JSON.parse(raw); } catch (parseError) { throw new Error('El servidor devolvió una respuesta no válida: ' + raw.slice(0,180)); }
-                if (!response.ok) throw new Error(data.respuesta || data.error || ('HTTP ' + response.status));
-                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta || '');
+                const data = await response.json();
+                let htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
                 await escribirRespuestaProgresiva(document.getElementById(idPensando), htmlRespuesta, currentSister);
                 chats[currentChatId].push({ role: 'miku', html: htmlRespuesta, hermana: currentSister });
                 guardarChats();
@@ -852,10 +878,10 @@ HTML = r"""
                 if (window.MathJax) {
                     MathJax.typesetPromise([mensajeFinal]).then(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); }).catch(() => { renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal); });
                 } else {
-                    renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal); renderizarStudyVizPendientes(mensajeFinal);
+                    renderizarPlotsPendientes(mensajeFinal); renderizarMathVizPendientes(mensajeFinal);
                 }
             } catch (e) {
-                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> No pude completar la respuesta. 💙<br><small style="color:#777">${escapeHtml(e.message || 'Error desconocido')}</small>`;
+                document.getElementById(idPensando).innerHTML = `<b>${escapeHtml(currentSister)}:</b> Lo siento, hubo un problema de conexión. 💙`;
             }
         }
 
@@ -909,45 +935,42 @@ HTML = r"""
             ed.innerHTML=`<summary>✏️ Editar representación</summary><div class="mathviz-editor-grid">${extra}<button type="button">Actualizar</button></div>`;ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else nuevo=JSON.parse(ed.querySelector('.mv-json').value);renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los datos.');}};el.appendChild(ed);
         }
         function procesarRespuestaConGraficos(texto) {
-            const graficas=[],visuals=[],studies=[];
-            let limpio=String(texto??'').replace(/\r/g,'');
-            const extraer=(regex,lista,prefijo)=>{limpio=limpio.replace(regex,(m,j)=>{const i=lista.length;lista.push(String(j).trim());return `@@@${prefijo}_${i}@@@`;});};
-            extraer(/```\s*plotly\s*\n?([\s\S]*?)```/gi,graficas,'PLOT');
-            extraer(/```\s*mathviz\s*\n?([\s\S]*?)```/gi,visuals,'MV');
-            extraer(/```\s*studyviz\s*\n?([\s\S]*?)```/gi,studies,'SV');
-            // También acepta ```json si el JSON contiene una estructura Plotly válida.
-            limpio=limpio.replace(/```\s*json\s*\n?([\s\S]*?)```/gi,(m,j)=>{
-                const t=String(j).trim();
-                try{const o=JSON.parse(t);if(o&&Array.isArray(o.data)&&(o.layout||o.config)){const i=graficas.length;graficas.push(t);return `@@@PLOT_${i}@@@`;}}catch(e){}
-                return m;
-            });
-            limpio=limpiarMarkdownVisual(limpio);
-            const attr=v=>String(v).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${attr(json)}'>📊 Cargando gráfica interactiva...</div>`);});
-            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${attr(json)}'>📐 Cargando representación...</div>`);});
-            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).slice(2,11);limpio=limpio.replace(`@@@SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${attr(json)}'>🧠 Cargando material de estudio...</div>`);});
-            return limpio;
+            const graficas=[],visuals=[];
+            texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@PLOT_${i}@@@`;});
+            texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@MV_${i}@@@`;});
+            texto=limpiarMarkdownVisual(texto);
+            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
+            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
+            return texto;
         }
         function renderizarMathVizPendientes(contenedor){contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-mathviz'));el.className='mathviz-card';renderMathVizCard(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar la representación matemática.</div>';}});}
+        function procesarRespuestaConGraficos(texto) {
+            const graficas=[],visuals=[],studies=[];
+            texto=texto.replace(/```plotly\s*([\s\S]*?)```/gi,(m,j)=>{const i=graficas.length;graficas.push(j.trim());return `@@@PLOT_${i}@@@`;});
+            texto=texto.replace(/```mathviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=visuals.length;visuals.push(j.trim());return `@@@MV_${i}@@@`;});
+            texto=texto.replace(/```studyviz\s*([\s\S]*?)```/gi,(m,j)=>{const i=studies.length;studies.push(j.trim());return `@@@SV_${i}@@@`;});
+            texto=limpiarMarkdownVisual(texto);
+            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
+            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación...</div>`);});
+            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando material de estudio...</div>`);});
+            return texto;
+        }
         async function escribirRespuestaProgresiva(el,html,hermana) {
             const tmp=document.createElement('div');tmp.innerHTML=html;const textoPlano=tmp.innerText||tmp.textContent||'';
             el.innerHTML=`<b>${escapeHtml(hermana)}:</b>`;const span=document.createElement('span');el.appendChild(span);
             if(!textoPlano.trim()){el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;return;}
             const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;
-            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);el.scrollTop=el.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
-            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;el.scrollTop=el.scrollHeight;
+            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);chatDiv.scrollTop=chatDiv.scrollHeight;await new Promise(r=>setTimeout(r,velocidad));}
+            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;chatDiv.scrollTop=chatDiv.scrollHeight;
         }
-        function renderizarPlotsPendientes(contenedor,reintento=0) {
-            const pendientes=contenedor.querySelectorAll('.plotly-placeholder[data-plotly]');
-            if(!pendientes.length)return;
-            if(!window.Plotly){if(reintento<20)setTimeout(()=>renderizarPlotsPendientes(contenedor,reintento+1),300);return;}
-            pendientes.forEach(el=>{
+        function renderizarPlotsPendientes(contenedor) {
+            if(!window.Plotly)return;
+            contenedor.querySelectorAll('.plotly-placeholder[data-plotly]').forEach(el=>{
                 if(el.dataset.renderizado==='1')return;
                 try{
-                    const config=JSON.parse(el.getAttribute('data-plotly'));
-                    el.innerHTML='';el.classList.remove('plotly-placeholder');el.classList.add('plotly-graph-div');el.dataset.renderizado='1';
-                    Plotly.newPlot(el,config.data||[],config.layout||{},{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>crearEditorGrafica(el,config)).catch(err=>{el.dataset.renderizado='';el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica.</div>';console.warn('Error Plotly:',err);});
-                }catch(err){el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica. (JSON inválido)</div>';console.warn('Error Plotly:',err);}
+                    const config=JSON.parse(el.getAttribute('data-plotly'));el.innerHTML='';el.classList.remove('plotly-placeholder');el.classList.add('plotly-graph-div');el.dataset.renderizado='1';
+                    Plotly.newPlot(el,config.data||[],config.layout||{},{responsive:true,displayModeBar:true,modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>crearEditorGrafica(el,config));
+                }catch(err){el.innerHTML='<div style="padding:15px;color:#c62828;background:#fff3f3;border-radius:8px;">No se pudo renderizar la gráfica. (Error de formato)</div>';console.warn('Error Plotly:',err);}
             });
         }
 
@@ -1866,6 +1889,8 @@ def responder():
     if len(mensaje) > 2000:
         return jsonify({"respuesta": "Tu mensaje es muy largo. 💙"})
 
+    if es_peticion_de_codigo(mensaje):
+        return jsonify({"respuesta": f"Lo siento mucho... 🥺 Yo y mis hermanas aún no podemos generar código. Esa función está solo para el modo administrador. Pero estoy aquí para ayudarte con estudios, matemáticas, física, química, inglés o cualquier tema de colegio y universidad. 💙"})
     if es_riesgo_autolesion(mensaje):
         return jsonify({"respuesta": "Escúchame un momento, por favor... 💙<br><br>Sé que ahora mismo todo se siente muy oscuro...<br><br>Por favor, busca ayuda profesional de inmediato:<br>🇵🇪 <b>Perú:</b> Línea 113 (opción 5) o 0800-4-1212<br>🇪🇸 <b>España:</b> 024<br>🇲🇽 <b>México:</b> 800 911 2000<br><br>No estás solo/a. Te quiero mucho. 💙🌸"})
     if es_contenido_inapropiado(mensaje):
