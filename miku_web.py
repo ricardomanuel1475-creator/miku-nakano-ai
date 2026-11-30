@@ -683,12 +683,72 @@ HTML = r"""
         function quitarArchivo(index) { archivosTemporales.splice(index, 1); actualizarListaArchivos(); }
         document.addEventListener('paste', function(e) { const items = (e.clipboardData || e.originalEvent.clipboardData).items; for (let item of items) { if (item.type.indexOf('image') !== -1) { e.preventDefault(); const blob = item.getAsFile(); const file = new File([blob], `captura_${Date.now()}.png`, { type: blob.type }); archivosTemporales.push(file); actualizarListaArchivos(); } } });
 
+        // ==========================================
+        // INICIO ROBUSTO + PANTALLA DE CARGA
+        // La carga se inicia ANTES de leer localStorage para evitar
+        // que un dato corrupto o el almacenamiento bloqueado la deje en 0%.
+        // ==========================================
+        const barra = document.getElementById('mi-barra');
+        const textoPorcentaje = document.getElementById('texto-porcentaje');
+        const loader = document.getElementById('loading-screen');
+        let progreso = 0;
+        let intervaloCarga = null;
+        let cargaFinalizada = false;
+
+        function finalizarCarga() {
+            if (cargaFinalizada) return;
+            cargaFinalizada = true;
+            progreso = 100;
+            if (barra) barra.style.width = '100%';
+            if (textoPorcentaje) textoPorcentaje.textContent = '100%';
+            if (intervaloCarga) clearInterval(intervaloCarga);
+            window.setTimeout(() => {
+                if (loader) loader.classList.add('hidden');
+            }, 250);
+        }
+
+        function actualizarCarga() {
+            if (!barra || !textoPorcentaje) {
+                finalizarCarga();
+                return;
+            }
+            progreso = Math.min(100, progreso + 2);
+            barra.style.width = progreso + '%';
+            textoPorcentaje.textContent = progreso + '%';
+            if (progreso >= 100) finalizarCarga();
+        }
+
+        // Avance visual estable: no depende de que las operaciones de la IA terminen.
+        intervaloCarga = window.setInterval(actualizarCarga, 100);
+        window.setTimeout(finalizarCarga, 7000); // respaldo por si el navegador limita los intervalos
+
+        // Acceso seguro al almacenamiento: evita que JSON corrupto o Storage bloqueado
+        // interrumpa la ejecución del resto de la interfaz.
+        function leerLocalSeguro(clave, valorPredeterminado) {
+            try {
+                const valor = window.localStorage.getItem(clave);
+                return valor === null ? valorPredeterminado : valor;
+            } catch (error) {
+                console.warn('No se pudo leer localStorage:', error);
+                return valorPredeterminado;
+            }
+        }
+
+        function leerChatsSeguro(clave) {
+            try {
+                const valor = window.localStorage.getItem(clave);
+                if (!valor) return {};
+                const datos = JSON.parse(valor);
+                return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {};
+            } catch (error) {
+                console.warn('Historial local dañado o inaccesible; se inicia vacío:', error);
+                return {};
+            }
+        }
+
         let currentChatId = Date.now().toString();
-        let currentSister = localStorage.getItem('miku_hermana') || "Miku";
-        let chats = JSON.parse(localStorage.getItem('miku_chats_' + currentSister)) || {};
-        const barra = document.getElementById('mi-barra'); const textoPorcentaje = document.getElementById('texto-porcentaje'); let progreso = 0;
-        const duracionCarga = 8500; const intervaloProgreso = 100; const pasosTotales = duracionCarga / intervaloProgreso; const incremento = 100 / pasosTotales;
-        const intervalo = setInterval(() => { if (progreso < 100) { progreso += incremento; if (progreso > 99.9) progreso = 100; barra.style.width = progreso + '%'; textoPorcentaje.innerText = Math.floor(progreso) + '%'; } else { clearInterval(intervalo); setTimeout(() => { const loader = document.getElementById('loading-screen'); if(loader) loader.classList.add('hidden'); }, 500); } }, intervaloProgreso);
+        let currentSister = leerLocalSeguro('miku_hermana', 'Miku') || 'Miku';
+        let chats = leerChatsSeguro('miku_chats_' + currentSister);
 
         const saludos = {
             "Ichika": "¡Hola! 💙 Me alegra verte. Puedo ayudarte con matemáticas, física, lógica o cualquier tema de colegio y universidad. ¿En qué trabajamos hoy?",
