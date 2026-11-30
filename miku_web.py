@@ -150,8 +150,17 @@ def es_peticion_estudio(texto):
     ]
     return any(p in t for p in palabras) or es_peticion_matematica(texto)
 
+PATRON_MAPA = r"(mapas? (conceptual(es)?|mental(es)?|semanticos?|de ideas|de conocimientos?)|lluvias? de ideas|arbol(es)? jerarquicos?|red(es)? de relaciones)"
+TIPOS_DE_MAPA = {"conceptmap", "mindmap", "hierarchy", "knowledge", "relations", "network", "diagram", "brainstorm"}
+
+def sin_tildes(texto):
+    return texto.lower().translate(str.maketrans("áéíóú", "aeiou"))
+
 def detectar_mapa(texto):
-    t = texto.lower().translate(str.maketrans("áéíóú", "aeiou"))
+    """Devuelve el tipo de mapa solo si el usuario lo está pidiendo."""
+    t = sin_tildes(texto)
+    t = re.sub(r"\b(sin|no (quiero|hagas|necesito|me hagas|crees|generes))\b[^.,;]{0,25}?(" + PATRON_MAPA + r"|\bmapas?\b)", " ", t)
+    t = re.sub(r"(que (es|son)|como se (hace|elabora)n?) (un |una |los |las )?" + PATRON_MAPA, " ", t)
     tipos = {
         r"lluvias? de ideas": "brainstorm",
         r"mapas? mental(es)?": "mindmap",
@@ -159,24 +168,97 @@ def detectar_mapa(texto):
         r"mapas? de conocimientos?": "knowledge",
         r"arbol(es)? jerarquicos?": "hierarchy",
         r"red(es)? de relaciones": "relations",
+        r"mapas? (semanticos?|de ideas)": "conceptmap",
+        r"\b((hazme|haz|crea|creame|genera|elabora|dame|quiero|hagas|hacer) (un |el )?|(en|con) un )mapa\b": "conceptmap",
     }
     return next((tipo for patron, tipo in tipos.items() if re.search(patron, t)), None)
 
-def formato_mapa(tipo):
-    ejemplo = (
-        '{"type":"' + tipo + '","title":"Título","data":{"root":{"label":"Tema central","description":"Explicación",'
-        '"children":[{"label":"Idea","description":"Explicación","children":[{"label":"Subidea","description":"Explicación"}]}]}}}'
-    )
-    return (
-        "El usuario pide un organizador visual. Escribe un saludo de una sola frase y después un único bloque "
-        "```studyviz``` con JSON estricto (comillas dobles, sin comentarios) con esta estructura:\n"
-        f"{ejemplo}\n"
-        "Selecciona SOLO la información más importante: de 3 a 5 ideas principales, ordenadas de mayor a menor "
-        "importancia, con 1 o 2 subideas cada una. Cada label tiene máximo 5 palabras y cada description es una "
-        "sola oración clara en español sencillo. Si recibes información de internet o archivos, respétala; no "
-        "inventes datos, fechas ni cifras. La página numera la información y dibuja el mapa, así que no escribas "
-        "números de lista, tablas ni explicaciones fuera del bloque."
-    )
+def quitar_pedido_de_mapa(texto):
+    """Deja solo el tema, para buscar en internet."""
+    patron = (r"(,?\s+(y|e)\s+)?((hazme|haz|crea|créame|genera|elabora|dame|con|en)\s+)*((en|un|una|el|la)\s+)*"
+              r"(mapas? (conceptual(es)?|mental(es)?|de conocimientos?)|lluvias? de ideas|[aá]rbol(es)? jer[aá]rquicos?|red(es)? de relaciones)"
+              r"(\s+(del|de|sobre|para)\b)?")
+    texto = re.sub(patron, " ", texto, flags=re.IGNORECASE)
+    simple = r"\b(hazme|haz|crea|créame|genera|elabora|dame|quiero|hagas|hacer)\s+(un\s+|el\s+)?mapa(\s+(sem[aá]ntico|de ideas))?(\s+(del|de|sobre|para)\b)?"
+    texto = re.sub(simple, " ", texto, flags=re.IGNORECASE)
+    return re.sub(r"^\s*(investiga(me)?|investigaci[oó]n)(\s+(solo|sobre|acerca de))*\s+", "", texto, flags=re.IGNORECASE).strip()
+
+FORMATO_INVESTIGACION = (
+    "Haz una investigación normal, completa y bien explicada: no la resumas ni la acortes. "
+    "Organízala así: una sola línea '# Tema' como título; '## Introducción'; de 3 a 6 títulos '## ' con los temas "
+    "más importantes; dentro de ellos, hasta 3 títulos '### ' con los subtemas importantes; y al final '## Conclusión'. "
+    "Debajo de cada título escribe párrafos claros que lo expliquen. Los títulos son cortos (máximo 6 palabras) y "
+    "sin números. Escribe las fórmulas en LaTeX. No generes mapas, diagramas ni bloques de código: la página numera los temas y dibuja el mapa. "
+    "Si recibes información de internet o archivos, respétala y no inventes datos, fechas ni cifras."
+)
+
+def marcar_conceptos(respuesta, tipo, tema):
+    """Numera los temas importantes de la investigación y arma el mapa con esos mismos números."""
+    respuesta = re.sub(r"```.*?(```|$)", "", respuesta, flags=re.DOTALL).strip()
+    lineas = respuesta.split("\n")
+    patron_titulo = r"^\s*(#{1,4})\s+(.+?)[\s#]*$"
+    if sum(bool(re.match(patron_titulo, l)) for l in lineas) < 3:
+        # La IA no usó '##': se toman como títulos las líneas en negrita o numeradas.
+        lineas = [re.sub(r"^\s*(?:\*\*([^*]{3,70}?):?\*\*:?|\d+[.)]\s+([^.:]{3,70}))\s*$",
+                         lambda m: "## " + (m.group(1) or m.group(2)), l) for l in lineas]
+
+    def limpio(titulo):
+        return re.sub(r"^\d{1,2}((\.\d+)*[.)]|(\.\d+)+)\s+", "", re.sub(r"[*`#]", "", titulo)).strip()
+
+    titulos = [(i, len(m.group(1)), limpio(m.group(2))) for i, l in enumerate(lineas) if (m := re.match(patron_titulo, l))]
+    raiz = next((t for t in titulos if t[1] == 1), None)
+    resto = [t for t in titulos if t != raiz]
+    genericos = r"^\W*(introduccion|conclusion(es)?|resumen|en resumen|fuentes|referencias|bibliografia)\b|^\W*desarrollo\W*$"
+    utiles = [t for t in resto if not re.search(genericos, sin_tildes(t[2]))]
+    nivel_principal = min((t[1] for t in utiles), default=2)
+
+    nombre_raiz = raiz[2] if raiz else (tema[:60].strip(" ?¿.") or "Tema central").capitalize()
+    arbol = {"label": nombre_raiz, "children": []}
+    marcas, actual, numero = [], None, 1
+    for indice, nivel, titulo in resto:
+        generico = re.search(genericos, sin_tildes(titulo))
+        if nivel <= nivel_principal:
+            actual = None
+            if generico or len(arbol["children"]) >= 6:
+                continue
+            actual = {"label": titulo, "children": []}
+            arbol["children"].append(actual)
+        elif generico or actual is None or len(actual["children"]) >= 3:
+            continue
+        else:
+            actual["children"].append({"label": titulo, "children": []})
+        numero += 1
+        marcas.append((indice, numero, titulo, "## " if nivel <= nivel_principal else "### "))
+
+    if not arbol["children"]:
+        return respuesta + "\n\nNo pude marcar los temas para el mapa. Pídemelo otra vez, por favor. 💙"
+
+    def marcado(n, titulo):
+        return f'<span class="num-concepto" data-n="{n}">{n}</span> {titulo}'
+
+    for indice, n, titulo, almohadillas in marcas:
+        lineas[indice] = almohadillas + marcado(n, titulo)
+    if raiz:
+        lineas[raiz[0]] = "# " + marcado(1, nombre_raiz)
+    else:
+        lineas.insert(0, "# " + marcado(1, nombre_raiz))
+    mapa = {"type": tipo, "title": "Mapa: " + nombre_raiz, "marcado": True, "data": {"root": arbol}}
+    return "\n".join(lineas) + "\n\n```studyviz\n" + json.dumps(mapa, ensure_ascii=False).replace("`", "'") + "\n```"
+
+def quitar_mapas_no_pedidos(respuesta):
+    def revisar(bloque):
+        tipo = re.search(r'"type"\s*:\s*"(\w+)"', bloque.group(0))
+        return "" if tipo and tipo.group(1).lower() in TIPOS_DE_MAPA else bloque.group(0)
+    return re.sub(r"```\s*(?:studyviz|json)\b.*?(?:```|$)", revisar, respuesta, flags=re.DOTALL | re.IGNORECASE).strip()
+
+def historial_del_chat(texto_json, respaldo):
+    """Usa los mensajes del chat abierto (así se puede continuar uno antiguo)."""
+    try:
+        datos = json.loads(texto_json) if texto_json is not None else respaldo
+        return [{"role": m["role"], "content": str(m["content"])[:1200]}
+                for m in datos[-6:] if m["role"] in ("user", "assistant")]
+    except (ValueError, TypeError, KeyError):
+        return []
 
 def limpiar_texto(texto):
     texto = re.sub(r'[*#|]', '', texto)
@@ -627,6 +709,11 @@ HTML = r"""
         .mapa-nodo { cursor: pointer; }
         .mapa-nodo.activo { filter: drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 3px #ffb300); }
         .main-chat, .mensaje { min-width: 0; }
+        .mensaje .md-h1 { font-size: 1.25rem; }
+        .mensaje .md-h3 { font-size: 0.95rem; margin-left: 10px; }
+        .num-concepto { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 4px; margin-right: 6px; border: 2px solid #2a6f97; border-radius: 9px; background: #fff; color: #2a6f97; font-size: 0.85rem; font-weight: bold; cursor: pointer; vertical-align: middle; }
+        .num-concepto.activo { box-shadow: 0 0 0 4px #ffb300; }
+        .chat-history-item.actual { background: #fff; border: 2px solid #2a6f97; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -699,7 +786,7 @@ HTML = r"""
 
     <div class="modal-selector" id="modal-tiempo" style="display: none; z-index: 1001;">
         <h3>⏳ Límite de chats alcanzado</h3>
-        <p style="color: #555; font-size: 0.9rem; margin-bottom: 15px; line-height: 1.4;">Has llegado al límite de <b>12 chats</b> en este perfil.<br>Para crear uno nuevo, debes borrar el más antiguo.</p>
+        <p style="color: #555; font-size: 0.9rem; margin-bottom: 15px; line-height: 1.4;">Has llegado al límite de <b>12 chats</b> en este perfil.<br>Para crear uno nuevo se borrará el más antiguo (en el historial aparece con ⏳). Elige en cuánto tiempo.</p>
         <div style="display: flex; flex-direction: column; gap: 10px;">
             <button class="new-chat-btn" onclick="iniciarTemporizador(2)" style="background: #4aa3df;">2 Minutos</button>
             <button class="new-chat-btn" onclick="iniciarTemporizador(3)" style="background: #4aa3df;">3 Minutos</button>
@@ -833,6 +920,7 @@ HTML = r"""
             currentChatId = Date.now().toString();
             document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${nombre}:</b> ${saludos[nombre]}</div>`;
             renderizarHistorial();
+            revisarBorrado();
             cerrarModal();
             if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
@@ -842,59 +930,72 @@ HTML = r"""
         function renderizarHistorial() {
             const list = document.getElementById('historyList');
             list.innerHTML = '';
-            const chatIds = Object.keys(chats).sort((a, b) => b - a);
-            chatIds.forEach(id => {
+            Object.keys(chats).sort((a, b) => b - a).forEach(id => {
                 const chat = chats[id];
-                if(chat && chat.length > 0) {
-                    const div = document.createElement('div');
-                    div.className = 'chat-history-item';
-                    const span = document.createElement('span');
-                    span.innerText = chat[0].texto || 'Chat';
-                    span.onclick = () => { cargarChat(id); toggleMenu(); };
-                    const btn = document.createElement('button');
-                    btn.className = 'delete-btn';
-                    btn.innerHTML = '🗑️';
-                    btn.onclick = (e) => {
-                        e.stopPropagation();
-                        if(confirm('¿Eliminar este chat?')) {
-                            delete chats[id];
-                            guardarChats();
-                            if (currentChatId === id) nuevoChat();
-                        }
-                    };
-                    div.appendChild(span);
-                    div.appendChild(btn);
-                    list.appendChild(div);
-                }
+                if (!chat || !chat.length) return;
+                const div = document.createElement('div');
+                div.className = 'chat-history-item' + (id === currentChatId ? ' actual' : '');
+                div.title = 'Abrir y continuar este chat';
+                const span = document.createElement('span');
+                span.textContent = (id === leerBorrado()?.id ? '⏳ ' : '') + (chat[0].texto || 'Chat');
+                const btn = document.createElement('button');
+                btn.className = 'delete-btn';
+                btn.textContent = '🗑️';
+                // Toda la casilla abre el chat, no solo las letras.
+                div.onclick = () => { cargarChat(id); cerrarMenu(); };
+                btn.onclick = e => {
+                    e.stopPropagation();
+                    if (!confirm('¿Eliminar este chat?')) return;
+                    delete chats[id];
+                    guardarChats();
+                    if (currentChatId === id) ejecutarNuevoChat();
+                };
+                div.append(span, btn);
+                list.appendChild(div);
             });
         }
 
+        // ----- Límite de chats por hermana -----
+        const MAX_CHATS = 12;
         let temporizadorBorrado = null;
-        let idChatAntiguoPendiente = null;
-
+        const claveBorrado = () => 'miku_borrado_' + currentSister;
+        function leerBorrado() {
+            try { return JSON.parse(localStorage.getItem(claveBorrado())); } catch (e) { return null; }
+        }
+        function limiteAlcanzado() {
+            const pendiente = leerBorrado()?.id;
+            return Object.keys(chats).filter(id => id !== pendiente).length >= MAX_CHATS;
+        }
+        // El borrado programado se guarda, así se cumple aunque recargues o cambies de hermana.
+        function revisarBorrado() {
+            clearTimeout(temporizadorBorrado);
+            const pendiente = leerBorrado();
+            if (!pendiente) return;
+            const falta = pendiente.hora - Date.now();
+            if (falta > 0) { temporizadorBorrado = setTimeout(revisarBorrado, falta); return; }
+            localStorage.removeItem(claveBorrado());
+            delete chats[pendiente.id];
+            guardarChats();
+            if (currentChatId === pendiente.id) ejecutarNuevoChat();
+        }
+        function mostrarAvisoLimite() {
+            document.getElementById('modal-tiempo').style.display = 'block';
+            document.getElementById('overlay-modal').style.display = 'block';
+        }
         function nuevoChat() {
-            const numChats = Object.keys(chats).length;
-            if (numChats >= 11) {
-                idChatAntiguoPendiente = Object.keys(chats).sort((a, b) => a - b)[0];
-                document.getElementById('modal-tiempo').style.display = 'block';
-                document.getElementById('overlay-modal').style.display = 'block';
-                return;
-            }
+            revisarBorrado();
+            if (limiteAlcanzado()) return mostrarAvisoLimite();
             ejecutarNuevoChat();
         }
-
         function iniciarTemporizador(minutos) {
             cerrarModalTiempo();
-            const ms = minutos * 60000;
+            const anterior = leerBorrado();
+            if (anterior) { delete chats[anterior.id]; localStorage.removeItem(claveBorrado()); guardarChats(); }
+            const antiguo = Object.keys(chats).sort((a, b) => a - b)[0];
+            localStorage.setItem(claveBorrado(), JSON.stringify({ id: antiguo, hora: Date.now() + minutos * 60000 }));
+            renderizarHistorial();
             ejecutarNuevoChat();
-            if (temporizadorBorrado) clearTimeout(temporizadorBorrado);
-            temporizadorBorrado = setTimeout(() => {
-                if (chats[idChatAntiguoPendiente]) {
-                    delete chats[idChatAntiguoPendiente];
-                    guardarChats();
-                    idChatAntiguoPendiente = null;
-                }
-            }, ms);
+            revisarBorrado();
         }
 
         function cerrarModalTiempo() {
@@ -902,37 +1003,54 @@ HTML = r"""
             document.getElementById('overlay-modal').style.display = 'none';
         }
 
+        function cerrarMenu() {
+            document.getElementById('sidebar').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        }
+
         function ejecutarNuevoChat() {
             currentChatId = Date.now().toString();
             document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`;
-            if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
-            if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
+            cerrarMenu();
+            renderizarHistorial();
         }
 
         function cargarChat(id) {
-            currentChatId = id;
             const chat = chats[id];
+            if (!Array.isArray(chat)) return;
+            currentChatId = id;
             const chatDiv = document.getElementById('chat');
             chatDiv.innerHTML = '';
             chat.forEach(msg => {
-                if (msg.role === 'user') {
-                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`);
-                } else {
-                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku"><b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}</div>`);
-                }
+                // Cada mensaje va por separado: uno dañado no impide abrir el resto.
+                const caja = document.createElement('div');
+                caja.className = 'mensaje ' + (msg.role === 'user' ? 'mensaje-usuario' : 'mensaje-miku');
+                caja.innerHTML = msg.role === 'user' ? `<b>Tú:</b> ${escapeHtml(msg.texto)}` : `<b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}`;
+                chatDiv.appendChild(caja);
             });
-            chatDiv.scrollTop = chatDiv.scrollHeight;
-            if (window.MathJax?.typesetPromise) {
-                MathJax.typesetPromise([chatDiv]).then(() => {
-                    renderizarPlotsPendientes(chatDiv);
-                    renderizarMathVizPendientes(chatDiv);
-                    renderizarStudyVizPendientes(chatDiv);
-                }).catch(() => renderizarPlotsPendientes(chatDiv));
-            } else {
-                renderizarPlotsPendientes(chatDiv);
-                renderizarMathVizPendientes(chatDiv);
-                renderizarStudyVizPendientes(chatDiv);
-            }
+            renderizarHistorial();
+            dibujarRecursos(chatDiv).then(() => chatDiv.scrollTop = chatDiv.scrollHeight);
+        }
+
+        async function dibujarRecursos(contenedor) {
+            try { await window.MathJax?.typesetPromise?.([contenedor]); } catch (e) { console.warn('MathJax:', e); }
+            [renderizarPlotsPendientes, renderizarMathVizPendientes, renderizarStudyVizPendientes].forEach(dibujar => {
+                try { dibujar(contenedor); } catch (e) { console.warn(e); }
+            });
+        }
+
+        // Los últimos mensajes del chat abierto, para que la IA pueda continuarlo.
+        function contextoDelChat(chat) {
+            return JSON.stringify(chat.slice(-6).map(m => {
+                let texto = m.texto || '';
+                if (m.role !== 'user') {
+                    const caja = document.createElement('template');
+                    caja.innerHTML = m.html || '';
+                    caja.content.querySelectorAll('.num-concepto, .tarjeta-imagen').forEach(x => x.remove());
+                    texto = [...caja.content.childNodes].map(n => n.textContent).join('\n');
+                }
+                return { role: m.role === 'user' ? 'user' : 'assistant', content: texto.slice(0, 1200) };
+            }).filter(m => m.content.trim()));
         }
 
         async function enviar() {
@@ -946,7 +1064,11 @@ HTML = r"""
                 alert("Este chat ya tiene demasiados mensajes. Crea un Nuevo Chat. 💙");
                 return;
             }
-            if (!chats[currentChatId]) chats[currentChatId] = [];
+            if (!chats[currentChatId]) {
+                if (limiteAlcanzado()) return mostrarAvisoLimite();
+                chats[currentChatId] = [];
+            }
+            const contexto = contextoDelChat(chats[currentChatId]);
             let textoMostrar = mensaje || "(Archivos enviados)";
             if (tieneArchivos) {
                 textoMostrar += "\n📎 " + files.map(f => f.name || "captura.png").join(", ");
@@ -980,6 +1102,7 @@ HTML = r"""
                 const formData = new FormData();
                 formData.append('mensaje', mensaje);
                 formData.append('hermana', currentSister);
+                formData.append('historial', contexto);
                 files.forEach(file => formData.append('archivos', file));
                 const response = await fetch('/responder', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: formData });
                 const contentType = response.headers.get('content-type') || '';
@@ -991,27 +1114,19 @@ HTML = r"""
                 if (!response.ok) throw new Error(data.respuesta || data.error || `Error del servidor (${response.status}).`);
                 if (!data || typeof data.respuesta !== 'string') throw new Error('El servidor no devolvió una respuesta válida.');
                 const htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
-                envio.chats[envio.id].push({ role: 'miku', html: htmlRespuesta, hermana: envio.hermana });
-                localStorage.setItem('miku_chats_' + envio.hermana, JSON.stringify(envio.chats));
-                if (envio.hermana === currentSister) { chats = envio.chats; renderizarHistorial(); }
+                const guardados = envio.hermana === currentSister ? chats : JSON.parse(localStorage.getItem('miku_chats_' + envio.hermana)) || {};
+                if (!guardados[envio.id]) return;  // el chat se borró mientras llegaba la respuesta
+                guardados[envio.id].push({ role: 'miku', html: htmlRespuesta, hermana: envio.hermana });
+                localStorage.setItem('miku_chats_' + envio.hermana, JSON.stringify(guardados));
+                if (envio.hermana === currentSister) renderizarHistorial();
                 const destino = document.getElementById(idPensando);
-                if (!destino) return;
-                await escribirRespuestaProgresiva(destino, htmlRespuesta, envio.hermana);
-                if (window.MathJax?.typesetPromise) {
-                    MathJax.typesetPromise([destino]).then(() => {
-                        renderizarPlotsPendientes(destino);
-                        renderizarMathVizPendientes(destino);
-                        renderizarStudyVizPendientes(destino);
-                    }).catch(() => {
-                        renderizarPlotsPendientes(destino);
-                        renderizarMathVizPendientes(destino);
-                        renderizarStudyVizPendientes(destino);
-                    });
-                } else {
-                    renderizarPlotsPendientes(destino);
-                    renderizarMathVizPendientes(destino);
-                    renderizarStudyVizPendientes(destino);
+                if (!destino) {
+                    // Si saliste y volviste a este chat mientras respondía, se vuelve a mostrar.
+                    if (envio.hermana === currentSister && envio.id === currentChatId) cargarChat(envio.id);
+                    return;
                 }
+                await escribirRespuestaProgresiva(destino, htmlRespuesta, envio.hermana);
+                await dibujarRecursos(destino);
             } catch (e) {
                 const destino = document.getElementById(idPensando);
                 if (destino) destino.innerHTML = `<b>${escapeHtml(currentSister)}:</b> No pude completar la respuesta. ${escapeHtml(e && e.message ? e.message : 'Revisa la conexión e inténtalo de nuevo.')} 💙`;
@@ -1043,7 +1158,7 @@ HTML = r"""
                 }
                 let m;
                 if (esRegla(l)) salida.push('<hr class="md-linea">');
-                else if ((m = l.match(/^#{1,6}\s+(.+)$/))) salida.push(`<div class="md-heading">${estilo(m[1].replace(/\*\*/g, ''))}</div>`);
+                else if ((m = l.match(/^#{1,6}\s+(.+)$/))) salida.push(`<div class="md-heading md-h${l.indexOf(' ')}">${estilo(m[1].replace(/\*\*/g, ''))}</div>`);
                 else if (l.startsWith('<') || l.startsWith('@@@')) salida.push(l);
                 else if ((m = l.match(/^(?:[-*•]\s+|(\d+[.)])\s+)(.+)$/))) salida.push(`<div class="md-item"><span>${m[1] || '•'}</span><div>${estilo(m[2])}</div></div>`);
                 else salida.push(`<div class="md-p">${estilo(l.replace(/^>\s*/, ''))}</div>`);
@@ -1382,8 +1497,10 @@ HTML = r"""
                 (etiquetas[n.nivel] ? `<small>${etiquetas[n.nivel]}</small>` : '') +
                 `<strong>${studyvizEsc(n.t)}</strong>${n.d ? ': ' + studyvizEsc(n.d) : ''}</div></div>`).join('');
             const chips = (grupo, nombres) => nombres.map(x => `<button type="button" data-${grupo}="${x}">${x}</button>`).join('');
+            // En una investigación los números ya están dentro del texto.
+            const mensaje = (cfg.marcado && el.closest('.mensaje')) || el;
             el.innerHTML = `<div class="studyviz-head">🧠 ${studyvizEsc(cfg.title || 'Mapa')}</div><div class="studyviz-body">` +
-                `<div class="mapa-titulo">📚 Información importante</div>${info}` +
+                (cfg.marcado ? '' : `<div class="mapa-titulo">📚 Información importante</div>${info}`) +
                 `<div class="mapa-titulo">🗺️ Mapa: cada número muestra dónde va el concepto (toca uno para ubicarlo)</div>` +
                 `<div class="mapa-opciones"><b>Forma:</b>${chips('forma', FORMAS_MAPA)}</div>` +
                 `<div class="mapa-opciones"><b>Colores:</b>${chips('tema', temas)}</div>` +
@@ -1391,7 +1508,10 @@ HTML = r"""
                 `<button type="button" class="mapa-boton" data-accion="sorpresa">🎲 Sorpréndeme</button>` +
                 `<button type="button" class="mapa-boton" data-accion="zoom"></button></div><div class="mapa-lienzo"></div></div>`;
             const lienzo = el.querySelector('.mapa-lienzo');
-            const marcar = numero => el.querySelectorAll('.mapa-fila, .mapa-nodo').forEach(x => x.classList.toggle('activo', x.dataset.n === numero));
+            const selectorTexto = cfg.marcado ? '.num-concepto' : '.mapa-fila';
+            const marcar = numero => mensaje.querySelectorAll(`${selectorTexto}, .mapa-nodo`).forEach(x => x.classList.toggle('activo', x.dataset.n === numero));
+            const mostrar = destino => destino?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            if (cfg.marcado) mensaje.querySelectorAll('.num-concepto').forEach(x => x.onclick = () => { marcar(x.dataset.n); mostrar(el.querySelector(`.mapa-nodo[data-n="${x.dataset.n}"]`)); });
             const pintar = () => {
                 lienzo.style.background = TEMAS_MAPA[tema].fondo;
                 lienzo.innerHTML = dibujarMapa(raiz, forma, tema);
@@ -1401,10 +1521,11 @@ HTML = r"""
                 el.querySelector('[data-accion="siguiente"]').textContent = `🔄 Cambiar forma (${FORMAS_MAPA.indexOf(forma) + 1}/${FORMAS_MAPA.length})`;
                 el.querySelector('[data-accion="zoom"]').textContent = grande ? '🗺️ Ver completo' : '🔍 Agrandar';
                 // Cada número de la información usa los mismos colores que su casilla del mapa.
-                el.querySelectorAll('.mapa-fila').forEach(fila => {
+                mensaje.querySelectorAll(selectorTexto).forEach(fila => {
+                    if (!nodos[fila.dataset.n - 1]) return;
                     const e = estiloNodo(nodos[fila.dataset.n - 1], TEMAS_MAPA[tema]);
-                    Object.assign(fila.firstChild.style, { background: e.relleno, color: e.numero, borderColor: e.color });
-                    fila.style.borderLeftColor = e.color;
+                    Object.assign((cfg.marcado ? fila : fila.firstChild).style, { background: e.relleno, color: e.numero, borderColor: e.color });
+                    if (!cfg.marcado) fila.style.borderLeftColor = e.color;
                 });
             };
             const azar = (lista, actual) => { const otras = lista.filter(x => x !== actual); return otras[Math.floor(Math.random() * otras.length)]; };
@@ -1413,8 +1534,7 @@ HTML = r"""
                 if (!objetivo) return;
                 if (objetivo.matches('.mapa-nodo, .mapa-fila')) {
                     marcar(objetivo.dataset.n);
-                    const destino = el.querySelector(`${objetivo.matches('.mapa-nodo') ? '.mapa-fila' : '.mapa-nodo'}[data-n="${objetivo.dataset.n}"]`);
-                    destino.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                    mostrar(mensaje.querySelector(`${objetivo.matches('.mapa-nodo') ? selectorTexto : '.mapa-nodo'}[data-n="${objetivo.dataset.n}"]`));
                     return;
                 }
                 const { forma: f, tema: t, accion } = objetivo.dataset;
@@ -1529,6 +1649,7 @@ HTML = r"""
             document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`;
         }
         renderizarHistorial();
+        revisarBorrado();
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').catch(error => console.log('Fallo SW:', error));
@@ -2470,44 +2591,47 @@ def responder():
     es_estudio = es_peticion_estudio(mensaje)
 
     tipo_mapa = detectar_mapa(mensaje)
+    tema = quitar_pedido_de_mapa(mensaje) if tipo_mapa else mensaje
+    # Las herramientas visuales solo se ofrecen para matemáticas o cuando se pide algo visual
+    pide_visual = es_mate or re.search(r"grafic|diagrama|linea de tiempo|cronolog|cuadro|tabla|compar|esquema|organizador|secuencia|matriz|causa|consecuencia|proceso|ciclo|tarjetas|flashcard|quiz|cuestionario|examen|practica|ficha|resumen visual|plan de estudio|laboratorio|progreso|venn|figura|dibuj", sin_tildes(mensaje))
+    herramientas = HERRAMIENTAS_ESTUDIO_21 if pide_visual else ""
+    sin_mapa = " No generes mapas conceptuales, mapas mentales ni lluvias de ideas: el usuario no los pidió."
 
     # Construcción del prompt según el tipo de petición
     if tipo_mapa:
-        # Instrucciones cortas: así queda espacio para un mapa completo
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{formato_mapa(tipo_mapa)}"
-        max_tokens_respuesta = 3500
-        instruccion = "Entrega el saludo breve y el bloque studyviz completo, sin tablas ni texto adicional."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\nTu especialidad es {ESPECIALIDADES[hermana]}.\n\n{FORMATO_INVESTIGACION}"
+        max_tokens_respuesta = 4000
+        instruccion = "Escribe la investigación completa usando los títulos indicados."
     elif es_investigacion:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
-        max_tokens_respuesta = 2800
-        instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{herramientas}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        max_tokens_respuesta = 3500
+        instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable." + sin_mapa
     elif es_mate or es_estudio:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{herramientas}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 3000
         instruccion = (
             "Resuelve o explica de forma perfecta, paso a paso, como una profesora excelente. "
             "Usa LaTeX para TODAS las fórmulas ($...$ o $$...$$). "
             "Justifica cada paso y muestra de dónde sale la respuesta final. "
             "Si necesita una representación visual, genera el bloque ```plotly```, ```mathviz``` o ```studyviz``` apropiado; no generes código matplotlib para el usuario."
-        )
+        ) + sin_mapa
     else:
-        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan. Habla como en una conversación real. Tu especialidad es {ESPECIALIDADES[hermana]}."
-        max_tokens_respuesta = 900
-        instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana."
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{herramientas}\n\nEstás teniendo una conversación normal y cercana. Escucha, responde de forma natural y cálida. Haz que la persona se sienta acompañada. No hagas investigaciones largas a menos que te lo pidan."
+        max_tokens_respuesta = 1200
+        instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana." + sin_mapa
 
     mensajes_para_api = [{"role": "system", "content": prompt_sistema}]
-    if tipo_mapa:
-        mensajes_para_api.extend({"role": m["role"], "content": m["content"][:1500]} for m in historial_chat[-2:])
-    else:
-        mensajes_para_api.extend(historial_chat[-MAX_TURNOS * 2:])
+    contexto_chat = historial_del_chat(request.form.get('historial'), historial_chat)
+    # En investigaciones se manda menos historial para dejar espacio a una respuesta larga
+    mensajes_para_api.extend(contexto_chat[-2:] if tipo_mapa or es_investigacion else contexto_chat)
     if contenido_archivos:
-        mensajes_para_api.append({"role": "system", "content": "El usuario envió estos archivos:\n" + contenido_archivos})
+        mensajes_para_api.append({"role": "system", "content": "El usuario envió estos archivos:\n" + contenido_archivos[:6000]})
     mensajes_para_api.append({"role": "system", "content": instruccion})
     mensajes_para_api.append({"role": "user", "content": mensaje if mensaje else "Mira lo que te envié."})
 
     # Investigación con DuckDuckGo (texto + imágenes solo en investigaciones)
     if es_investigacion:
-        query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", mensaje.lower()).strip()
+        query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", tema.lower()).strip()
         if query:
             try:
                 resultados = DDGS().text(query, max_results=6)
@@ -2515,20 +2639,13 @@ def responder():
                 mensajes_para_api.insert(-1, {"role": "system", "content": f"Información de internet:\n{info_web[:3500]}"})
             except:
                 pass
-            # Imágenes solo para investigaciones
-            try:
-                imgs = DDGS().images(query, max_results=3)
-                if imgs:
-                    html_imgs = ""
-                    for img in imgs[:3]:
-                        titulo = img.get('title', 'Imagen')[:60]
-                        url_img = img.get('image') or img.get('thumbnail')
-                        if url_img:
-                            html_imgs += f'<div class="tarjeta-imagen"><div class="titulo-imagen">{titulo}</div><img src="{url_img}" alt="{titulo}" loading="lazy"><div class="atribucion">Fuente: búsqueda web</div></div>'
-                    if html_imgs:
-                        mensajes_para_api.insert(-1, {"role": "system", "content": f"Puedes mencionar que hay imágenes relevantes. El sistema añadirá estas tarjetas de imágenes al final de tu respuesta si es apropiado:\n{html_imgs}"})
-            except:
-                pass
+
+    # Si la petición es demasiado grande, se quitan primero los mensajes más antiguos
+    antiguos = [m for m in mensajes_para_api if m["role"] != "system"][:-1]
+    while antiguos and sum(len(m["content"]) for m in mensajes_para_api) > 18000:
+        mensajes_para_api.remove(antiguos.pop(0))
+    usados = sum(len(m["content"]) for m in mensajes_para_api) // 3
+    max_tokens_respuesta = max(1500, min(max_tokens_respuesta, 7700 - usados))
 
     try:
         completion = cliente.chat.completions.create(
@@ -2536,15 +2653,22 @@ def responder():
             messages=mensajes_para_api,
             temperature=0.55 if (es_mate or es_investigacion) else 0.75,
             max_tokens=max_tokens_respuesta,
-            reasoning_effort="low" if tipo_mapa else "medium"
+            reasoning_effort="low" if tipo_mapa or es_investigacion else "medium"
         )
         respuesta_cruda = completion.choices[0].message.content
-        respuesta_final = respuesta_cruda.strip()
+        respuesta_final = (respuesta_cruda or "").strip()
+        if not respuesta_final:
+            raise ValueError("La IA devolvió una respuesta vacía.")
+        if not tipo_mapa:
+            respuesta_final = quitar_mapas_no_pedidos(respuesta_final)
+        texto_para_memoria = respuesta_final
+        if tipo_mapa:
+            respuesta_final = marcar_conceptos(respuesta_final, tipo_mapa, tema)
 
         # Si es investigación y hay imágenes, el modelo ya las tiene en contexto; opcionalmente las añadimos al final
         if es_investigacion:
             try:
-                query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", mensaje.lower()).strip()
+                query = re.sub(r"\b(miku|busca|investiga|resumen|hazme|de|sobre|la|el|una|un|que es|quien es|información|info|explícame)\b", " ", tema.lower()).strip()
                 if query:
                     imgs = DDGS().images(query, max_results=3)
                     if imgs:
@@ -2560,12 +2684,14 @@ def responder():
                 pass
 
         historial_chat.append({"role": "user", "content": mensaje})
-        historial_chat.append({"role": "assistant", "content": respuesta_final})
+        historial_chat.append({"role": "assistant", "content": texto_para_memoria})
         if len(historial_chat) > MAX_TURNOS * 2:
             historiales[user_id][hermana] = historial_chat[-MAX_TURNOS * 2:]
         return jsonify({"respuesta": respuesta_final})
     except Exception as e:
         app.logger.exception("Error en /responder")
+        if getattr(e, "status_code", None) == 429:
+            return jsonify({"respuesta": "Hicimos muchas consultas seguidas. Espera un minuto y vuelve a intentarlo. 💙"})
         return jsonify({"respuesta": "Hubo un pequeño problema de conexión. ¿Puedes intentar de nuevo? Estoy aquí. 💙"})
 
 @app.errorhandler(429)
