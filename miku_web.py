@@ -2,6 +2,7 @@ from flask import Flask, render_template_string, request, jsonify, session, redi
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 import os
+from html import escape
 import re
 import time
 import json
@@ -34,6 +35,7 @@ app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 app.secret_key = os.environ.get('SECRET_KEY', 'MikuNakanoEsLaMejorAsistente2026')
 
+app.config['WTF_CSRF_TIME_LIMIT'] = None  # evita errores tras 1 hora abierta
 csrf = CSRFProtect(app)
 limiter = Limiter(get_remote_address, app=app, default_limits=["50 per minute"], storage_uri="memory://")
 
@@ -68,7 +70,7 @@ cliente = Groq(api_key=GROQ_API_KEY)
 
 ALLOWED_EXTENSIONS = {'txt', 'py', 'js', 'html', 'css', 'md', 'json', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'}
 MAX_FILE_SIZE = 5 * 1024 * 1024
-MAX_CHARS_CONTEXTO = 120000
+MAX_CHARS_CONTEXTO = 12000
 
 # ==========================================
 # FUNCIONES AUXILIARES
@@ -212,7 +214,7 @@ def detectar_extension_codigo(texto):
     return '.txt'
 
 historiales = {}
-MAX_TURNOS = 20
+MAX_TURNOS = 3
 HERMANAS_VALIDAS = {"Ichika", "Nino", "Miku", "Yotsuba", "Itsuki"}
 
 PERSONALIDADES = {
@@ -778,7 +780,7 @@ HTML = r"""
             document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${nombre}:</b> ${saludos[nombre]}</div>`;
             renderizarHistorial();
             cerrarModal();
-            if (window.MathJax) MathJax.typesetPromise();
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
 
         function guardarChats() { localStorage.setItem('miku_chats_' + currentSister, JSON.stringify(chats)); renderizarHistorial(); }
@@ -850,7 +852,7 @@ HTML = r"""
             currentChatId = Date.now().toString();
             document.getElementById('chat').innerHTML = `<div class="mensaje mensaje-miku"><b>${currentSister}:</b> ${saludos[currentSister]}</div>`;
             if (document.getElementById('sidebar').classList.contains('active')) toggleMenu();
-            if (window.MathJax) MathJax.typesetPromise();
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
 
         function cargarChat(id) {
@@ -860,18 +862,22 @@ HTML = r"""
             chatDiv.innerHTML = '';
             chat.forEach(msg => {
                 if (msg.role === 'user') {
-                    chatDiv.innerHTML += `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`;
+                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`);
                 } else {
-                    chatDiv.innerHTML += `<div class="mensaje mensaje-miku"><b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}</div>`;
+                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku"><b>${escapeHtml(msg.hermana || currentSister)}:</b> ${msg.html}</div>`);
                 }
             });
             chatDiv.scrollTop = chatDiv.scrollHeight;
-            if (window.MathJax) {
+            if (window.MathJax?.typesetPromise) {
                 MathJax.typesetPromise([chatDiv]).then(() => {
                     renderizarPlotsPendientes(chatDiv);
+                    renderizarMathVizPendientes(chatDiv);
+                    renderizarStudyVizPendientes(chatDiv);
                 }).catch(() => renderizarPlotsPendientes(chatDiv));
             } else {
                 renderizarPlotsPendientes(chatDiv);
+                renderizarMathVizPendientes(chatDiv);
+                renderizarStudyVizPendientes(chatDiv);
             }
         }
 
@@ -889,7 +895,7 @@ HTML = r"""
             if (!chats[currentChatId]) chats[currentChatId] = [];
             let textoMostrar = mensaje || "(Archivos enviados)";
             if (tieneArchivos) {
-                textoMostrar += "\\n📎 " + files.map(f => f.name || "captura.png").join(", ");
+                textoMostrar += "\n📎 " + files.map(f => f.name || "captura.png").join(", ");
             }
             chats[currentChatId].push({ role: 'user', texto: textoMostrar });
             let htmlUsuario = `<b>Tú:</b> ${escapeHtml(mensaje || "(Sin texto)")}`;
@@ -904,7 +910,7 @@ HTML = r"""
                     }
                 });
             }
-            chatDiv.innerHTML += `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`;
+            chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`);
             input.value = '';
             archivosTemporales = [];
             document.getElementById('fileInput').value = '';
@@ -912,9 +918,10 @@ HTML = r"""
             document.getElementById('listaArchivos').innerHTML = '';
             chatDiv.scrollTop = chatDiv.scrollHeight;
             const idPensando = 'pensando-' + Date.now();
-            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${escapeHtml(currentSister)}:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`;
+            chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku" id="${idPensando}"><b>${escapeHtml(currentSister)}:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`);
             chatDiv.scrollTop = chatDiv.scrollHeight;
             guardarChats();
+            const envio = { id: currentChatId, chats: chats, hermana: currentSister };
             try {
                 const formData = new FormData();
                 formData.append('mensaje', mensaje);
@@ -930,12 +937,13 @@ HTML = r"""
                 if (!response.ok) throw new Error(data.respuesta || data.error || `Error del servidor (${response.status}).`);
                 if (!data || typeof data.respuesta !== 'string') throw new Error('El servidor no devolvió una respuesta válida.');
                 const htmlRespuesta = procesarRespuestaConGraficos(data.respuesta);
+                envio.chats[envio.id].push({ role: 'miku', html: htmlRespuesta, hermana: envio.hermana });
+                localStorage.setItem('miku_chats_' + envio.hermana, JSON.stringify(envio.chats));
+                if (envio.hermana === currentSister) { chats = envio.chats; renderizarHistorial(); }
                 const destino = document.getElementById(idPensando);
-                if (!destino) throw new Error('No se encontró el mensaje de respuesta.');
-                await escribirRespuestaProgresiva(destino, htmlRespuesta, currentSister);
-                chats[currentChatId].push({ role: 'miku', html: htmlRespuesta, hermana: currentSister });
-                guardarChats();
-                if (window.MathJax) {
+                if (!destino) return;
+                await escribirRespuestaProgresiva(destino, htmlRespuesta, envio.hermana);
+                if (window.MathJax?.typesetPromise) {
                     MathJax.typesetPromise([destino]).then(() => {
                         renderizarPlotsPendientes(destino);
                         renderizarMathVizPendientes(destino);
@@ -1107,7 +1115,7 @@ HTML = r"""
                 if(nodes.length && !links.length){
                     links=nodes.map((n,i)=>({source:String(n?.id??n?.key??i),target:String(n?.id??n?.key??i)})).slice(1).map((x,i)=>({source:String(nodes[0]?.id??nodes[0]?.key??0),target:String(nodes[i+1]?.id??nodes[i+1]?.key??i+1)}));
                 }
-                const W=960,H=Math.max(500,170+Math.ceil(Math.max(nodes.length,1)/3)*155),cols=Math.min(3,Math.max(1,Math.ceil(Math.sqrt(Math.max(nodes.length,1)))),centerX=W/2,centerY=70,pos={};
+                const W=960,H=Math.max(500,170+Math.ceil(Math.max(nodes.length,1)/3)*155),cols=Math.min(3,Math.max(1,Math.ceil(Math.sqrt(Math.max(nodes.length,1))))),centerX=W/2,centerY=70,pos={};
                 nodes.forEach((n,i)=>{const col=i%cols,row=Math.floor(i/cols),x=(W/(cols+1))*(col+1),y=190+row*155;pos[String(n?.id??n?.key??i)]={x,y};});
                 const escSvg=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
                 const short=v=>{const t=txt(v,'');return t.length>46?t.slice(0,43)+'…':t;};
@@ -1353,7 +1361,7 @@ HTML_ADMIN_CHAT = r"""
                 if (data.quiere_hablar && data.mensaje_sugerido) {
                     const chatDiv = document.getElementById('chat');
                     const idEspontaneo = 'espontaneo-' + Date.now();
-                    chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idEspontaneo}"><b>Miku Admin:</b><br><br>${data.mensaje_sugerido}</div>`;
+                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku" id="${idEspontaneo}"><b>Miku Admin:</b><br><br>${data.mensaje_sugerido}</div>`);
                     if (!chats[currentChatId]) chats[currentChatId] = [];
                     chats[currentChatId].push({ role: 'miku', html: data.mensaje_sugerido });
                     guardarChats();
@@ -1409,10 +1417,24 @@ HTML_ADMIN_CHAT = r"""
             });
         }
         
-        function nuevoChatDev() { 
-            currentChatId = Date.now().toString(); 
-            document.getElementById('chat').innerHTML = ''; 
-    
+        function nuevoChatDev() {
+            currentChatId = Date.now().toString();
+            document.getElementById('chat').innerHTML = '';
+            iniciarConversacionEspontanea();
+        }
+
+        function renderizarMathVizPendientesAdmin(contenedor) {
+            contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el => {
+                try {
+                    const cfg = JSON.parse(el.getAttribute('data-mathviz'));
+                    el.className = 'mathviz-card';
+                    renderMathVizCard(el, cfg);
+                } catch (e) {
+                    el.innerHTML = 'No se pudo mostrar la representación matemática.';
+                }
+            });
+        }
+
         function limpiarMarkdownAdmin(texto) {
             texto=texto.replace(/^#{1,6}\s+(.+)$/gm,'<div style="color:#1b5e20;font-weight:700;font-size:1.05rem;margin:14px 0 7px">$1</div>');
             texto=texto.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
@@ -1498,8 +1520,6 @@ HTML_ADMIN_CHAT = r"""
             el.querySelector('.studyviz-editor button').onclick=()=>{try{studyvizRenderAdmin(el,JSON.parse(el.querySelector('.studyviz-json').value));}catch(e){alert('JSON inválido.');}};
         }
 
-        iniciarConversacionEspontanea(); 
-        }
         
         function cargarChat(id) { 
             currentChatId = id; 
@@ -1508,13 +1528,13 @@ HTML_ADMIN_CHAT = r"""
             chatDiv.innerHTML = ''; 
             chat.forEach(msg => { 
                 if (msg.role === 'user') { 
-                    chatDiv.innerHTML += `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`; 
+                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-usuario"><b>Tú:</b> ${escapeHtml(msg.texto)}</div>`); 
                 } else { 
-                    chatDiv.innerHTML += `<div class="mensaje mensaje-miku"><b>Miku Admin:</b><br><br>${msg.html}</div>`; 
+                    chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku"><b>Miku Admin:</b><br><br>${msg.html}</div>`); 
                 } 
             }); 
             chatDiv.scrollTop = chatDiv.scrollHeight; 
-            if (window.MathJax) MathJax.typesetPromise();
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
 
         async function iniciarConversacionEspontanea() {
@@ -1529,7 +1549,7 @@ HTML_ADMIN_CHAT = r"""
                         chats[currentChatId].titulo = data.titulo;
                     }
                     guardarChats();
-                    if (window.MathJax) MathJax.typesetPromise();
+                    if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
                 } catch (e) { console.log("No se pudo iniciar."); }
             }
         }
@@ -1564,7 +1584,7 @@ HTML_ADMIN_CHAT = r"""
                     }
                 });
             }
-            chatDiv.innerHTML += `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`;
+            chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-usuario">${htmlUsuario}</div>`);
             input.value = '';
             archivosTemporales = [];
             document.getElementById('fileInput').value = '';
@@ -1572,7 +1592,7 @@ HTML_ADMIN_CHAT = r"""
             document.getElementById('avisoCodigo').style.display = 'none';
             chatDiv.scrollTop = chatDiv.scrollHeight;
             const idPensando = 'pensando-' + Date.now();
-            chatDiv.innerHTML += `<div class="mensaje mensaje-miku" id="${idPensando}"><b>Miku Admin:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`;
+            chatDiv.insertAdjacentHTML('beforeend', `<div class="mensaje mensaje-miku" id="${idPensando}"><b>Miku Admin:</b> <span class="typing-indicator" aria-label="Escribiendo"><span></span><span></span><span></span><span></span></span></div>`);
             guardarChats();
             try {
                 const formData = new FormData();
@@ -1584,7 +1604,7 @@ HTML_ADMIN_CHAT = r"""
                 await escribirRespuestaAdminProgresiva(document.getElementById(idPensando), respuestaHTML);
                 chats[currentChatId].push({ role: 'miku', html: respuestaHTML });
                 guardarChats();
-                if (window.MathJax) MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }).catch(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); });
+                if (window.MathJax?.typesetPromise) MathJax.typesetPromise([document.getElementById(idPensando)]).then(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }).catch(() => { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); });
                 else { renderizarPlotsAdmin(document.getElementById(idPensando)); renderizarMathVizPendientesAdmin(document.getElementById(idPensando)); renderizarStudyVizAdminPendientes(document.getElementById(idPensando)); }
             } catch (e) {
                 document.getElementById(idPensando).innerHTML = `<b>Miku Admin:</b> Error de conexión. 💙`;
@@ -1722,7 +1742,7 @@ def admin_panel():
         tiempo_restante_str = f"<p>Tiempo restante: <b>{h:02d}:{m:02d}:{s:02d}</b></p>"
     reportes_html = "".join([
         f"<li style='margin-bottom:10px; padding:10px; background:{'#fff' if r.get('leido') else '#fff3cd'}; border-radius:5px;'>"
-        f"<b>{r['hora']} (por {r['usuario']}):</b><br>{r['texto']}<br>"
+        f"<b>{r['hora']} (por {escape(r['usuario'])}):</b><br>{escape(r['texto'])}<br>"
         f"<a href='/admin/marcar_leido/{i}' style='font-size:0.8rem; color:#4aa3df;'>Marcar como leído</a></li>"
         for i, r in enumerate(REPORTES_USUARIOS)
     ]) or "<li>No hay reportes.</li>"
@@ -1811,7 +1831,7 @@ def buscar_en_biblioteca(tema):
             messages=[{"role": "user", "content": prompt_investigacion}],
             tools=[{"type": "browser_search"}],
             temperature=0.5,
-            max_tokens=320,
+            max_tokens=1000,
             reasoning_effort="low"
         )
         return completion.choices[0].message.content
@@ -1919,7 +1939,8 @@ No uses asteriscos."""
                 model="openai/gpt-oss-120b",
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.9,
-                max_tokens=260
+                max_tokens=1000,
+                reasoning_effort="low"
             )
             mensaje = completion.choices[0].message.content
             MEMORIA_ADMIN["ganas_de_hablar"] = 0.0
@@ -1960,7 +1981,8 @@ No uses asteriscos."""
             model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.85,
-            max_tokens=380
+            max_tokens=1000,
+            reasoning_effort="low"
         )
         texto = completion.choices[0].message.content
         titulo = "Nuevo proyecto"
@@ -2037,14 +2059,12 @@ def responder_dev():
             model="openai/gpt-oss-120b",
             messages=mensajes_api,
             temperature=0.78,
-            max_tokens=8000
+            max_tokens=4000,
+            reasoning_effort="low"
         )
         respuesta = completion.choices[0].message.content
-        respuesta = re.sub(r'\*\*(.*?)\*\*', r'\1', respuesta)
-        respuesta = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)', r'\1', respuesta)
-        respuesta = re.sub(r'^#{1,6}\s+', '', respuesta, flags=re.MULTILINE)
         if any(k in mensaje.lower() for k in ["recuerda", "me gusta", "mi proyecto", "mi nombre", "soy ", "trabajo en", "estudio"]):
-            MEMORIA_ADMIN['datos'] = (MEMORIA_ADMIN.get('datos', "") + f" {mensaje}.").strip()
+            MEMORIA_ADMIN['datos'] = (MEMORIA_ADMIN.get('datos', "") + f" {mensaje}.").strip()[-1500:]
         return jsonify({"respuesta": respuesta})
     except Exception as e:
         return jsonify({"respuesta": f"Error: {str(e)}"})
@@ -2111,7 +2131,7 @@ def responder():
         instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
     elif es_mate or es_estudio:
         prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEstás ayudando con un tema de estudios (colegio o universidad). Sé extremadamente clara y precisa. Tu especialidad es {ESPECIALIDADES[hermana]}."
-        max_tokens_respuesta = 3500
+        max_tokens_respuesta = 3000
         instruccion = (
             "Resuelve o explica de forma perfecta, paso a paso, como una profesora excelente. "
             "Usa LaTeX para TODAS las fórmulas ($...$ o $$...$$). "
