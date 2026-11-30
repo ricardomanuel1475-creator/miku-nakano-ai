@@ -687,7 +687,7 @@ HTML = r"""
         let currentSister = localStorage.getItem('miku_hermana') || "Miku";
         let chats = JSON.parse(localStorage.getItem('miku_chats_' + currentSister)) || {};
         const barra = document.getElementById('mi-barra'); const textoPorcentaje = document.getElementById('texto-porcentaje'); let progreso = 0;
-        const duracionCarga = 15000; const intervaloProgreso = 100; const pasosTotales = duracionCarga / intervaloProgreso; const incremento = 100 / pasosTotales;
+        const duracionCarga = 8500; const intervaloProgreso = 100; const pasosTotales = duracionCarga / intervaloProgreso; const incremento = 100 / pasosTotales;
         const intervalo = setInterval(() => { if (progreso < 100) { progreso += incremento; if (progreso > 99.9) progreso = 100; barra.style.width = progreso + '%'; textoPorcentaje.innerText = Math.floor(progreso) + '%'; } else { clearInterval(intervalo); setTimeout(() => { const loader = document.getElementById('loading-screen'); if(loader) loader.classList.add('hidden'); }, 500); } }, intervaloProgreso);
 
         const saludos = {
