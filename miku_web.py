@@ -586,6 +586,47 @@ HTML = r"""
         </div>
     </div>
 
+    <!-- Progreso independiente: no depende del JavaScript del chat -->
+    <script>
+    (() => {
+        const barraCarga = document.getElementById('mi-barra');
+        const textoCarga = document.getElementById('texto-porcentaje');
+        const pantallaCarga = document.getElementById('loading-screen');
+
+        if (!pantallaCarga) return;
+
+        let porcentajeCarga = 0;
+        let cargaCerrada = false;
+
+        const terminarCarga = () => {
+            if (cargaCerrada) return;
+            cargaCerrada = true;
+            porcentajeCarga = 100;
+
+            if (barraCarga) barraCarga.style.width = '100%';
+            if (textoCarga) textoCarga.textContent = '100%';
+
+            if (temporizadorCarga) window.clearInterval(temporizadorCarga);
+
+            window.setTimeout(() => {
+                pantallaCarga.classList.add('hidden');
+            }, 350);
+        };
+
+        const temporizadorCarga = window.setInterval(() => {
+            porcentajeCarga = Math.min(100, porcentajeCarga + 2);
+
+            if (barraCarga) barraCarga.style.width = porcentajeCarga + '%';
+            if (textoCarga) textoCarga.textContent = porcentajeCarga + '%';
+
+            if (porcentajeCarga >= 100) terminarCarga();
+        }, 100);
+
+        // Respaldo si el navegador ralentiza los intervalos.
+        window.setTimeout(terminarCarga, 8000);
+    })();
+    </script>
+
     <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
     <div class="overlay" id="overlay-modal" onclick="cerrarModal()" style="z-index: 999;"></div>
 
@@ -683,72 +724,23 @@ HTML = r"""
         function quitarArchivo(index) { archivosTemporales.splice(index, 1); actualizarListaArchivos(); }
         document.addEventListener('paste', function(e) { const items = (e.clipboardData || e.originalEvent.clipboardData).items; for (let item of items) { if (item.type.indexOf('image') !== -1) { e.preventDefault(); const blob = item.getAsFile(); const file = new File([blob], `captura_${Date.now()}.png`, { type: blob.type }); archivosTemporales.push(file); actualizarListaArchivos(); } } });
 
-        // ==========================================
-        // INICIO ROBUSTO + PANTALLA DE CARGA
-        // La carga se inicia ANTES de leer localStorage para evitar
-        // que un dato corrupto o el almacenamiento bloqueado la deje en 0%.
-        // ==========================================
-        const barra = document.getElementById('mi-barra');
-        const textoPorcentaje = document.getElementById('texto-porcentaje');
-        const loader = document.getElementById('loading-screen');
-        let progreso = 0;
-        let intervaloCarga = null;
-        let cargaFinalizada = false;
-
-        function finalizarCarga() {
-            if (cargaFinalizada) return;
-            cargaFinalizada = true;
-            progreso = 100;
-            if (barra) barra.style.width = '100%';
-            if (textoPorcentaje) textoPorcentaje.textContent = '100%';
-            if (intervaloCarga) clearInterval(intervaloCarga);
-            window.setTimeout(() => {
-                if (loader) loader.classList.add('hidden');
-            }, 250);
-        }
-
-        function actualizarCarga() {
-            if (!barra || !textoPorcentaje) {
-                finalizarCarga();
-                return;
-            }
-            progreso = Math.min(100, progreso + 2);
-            barra.style.width = progreso + '%';
-            textoPorcentaje.textContent = progreso + '%';
-            if (progreso >= 100) finalizarCarga();
-        }
-
-        // Avance visual estable: no depende de que las operaciones de la IA terminen.
-        intervaloCarga = window.setInterval(actualizarCarga, 100);
-        window.setTimeout(finalizarCarga, 7000); // respaldo por si el navegador limita los intervalos
-
-        // Acceso seguro al almacenamiento: evita que JSON corrupto o Storage bloqueado
-        // interrumpa la ejecución del resto de la interfaz.
-        function leerLocalSeguro(clave, valorPredeterminado) {
-            try {
-                const valor = window.localStorage.getItem(clave);
-                return valor === null ? valorPredeterminado : valor;
-            } catch (error) {
-                console.warn('No se pudo leer localStorage:', error);
-                return valorPredeterminado;
-            }
-        }
-
-        function leerChatsSeguro(clave) {
-            try {
-                const valor = window.localStorage.getItem(clave);
-                if (!valor) return {};
-                const datos = JSON.parse(valor);
-                return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {};
-            } catch (error) {
-                console.warn('Historial local dañado o inaccesible; se inicia vacío:', error);
-                return {};
-            }
-        }
-
         let currentChatId = Date.now().toString();
-        let currentSister = leerLocalSeguro('miku_hermana', 'Miku') || 'Miku';
-        let chats = leerChatsSeguro('miku_chats_' + currentSister);
+
+        // Lectura segura del almacenamiento: un historial dañado no bloquea el chat.
+        let currentSister = "Miku";
+        let chats = {};
+        try {
+            currentSister = localStorage.getItem('miku_hermana') || "Miku";
+            const historialGuardado = localStorage.getItem('miku_chats_' + currentSister);
+            const historialParseado = historialGuardado ? JSON.parse(historialGuardado) : {};
+            chats = historialParseado && typeof historialParseado === 'object' && !Array.isArray(historialParseado)
+                ? historialParseado
+                : {};
+        } catch (error) {
+            console.warn('No se pudo recuperar el historial local; se inicia vacío:', error);
+            currentSister = "Miku";
+            chats = {};
+        }
 
         const saludos = {
             "Ichika": "¡Hola! 💙 Me alegra verte. Puedo ayudarte con matemáticas, física, lógica o cualquier tema de colegio y universidad. ¿En qué trabajamos hoy?",
