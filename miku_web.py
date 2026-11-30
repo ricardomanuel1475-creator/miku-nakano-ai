@@ -150,6 +150,34 @@ def es_peticion_estudio(texto):
     ]
     return any(p in t for p in palabras) or es_peticion_matematica(texto)
 
+def detectar_mapa(texto):
+    t = texto.lower().translate(str.maketrans("áéíóú", "aeiou"))
+    tipos = {
+        r"lluvias? de ideas": "brainstorm",
+        r"mapas? mental(es)?": "mindmap",
+        r"mapas? conceptual(es)?": "conceptmap",
+        r"mapas? de conocimientos?": "knowledge",
+        r"arbol(es)? jerarquicos?": "hierarchy",
+        r"red(es)? de relaciones": "relations",
+    }
+    return next((tipo for patron, tipo in tipos.items() if re.search(patron, t)), None)
+
+def formato_mapa(tipo):
+    ejemplo = (
+        '{"type":"' + tipo + '","title":"Título","data":{"root":{"label":"Tema central","description":"Explicación",'
+        '"children":[{"label":"Idea","description":"Explicación","children":[{"label":"Subidea","description":"Explicación"}]}]}}}'
+    )
+    return (
+        "El usuario pide un organizador visual. Escribe un saludo de una sola frase y después un único bloque "
+        "```studyviz``` con JSON estricto (comillas dobles, sin comentarios) con esta estructura:\n"
+        f"{ejemplo}\n"
+        "Selecciona SOLO la información más importante: de 3 a 5 ideas principales, ordenadas de mayor a menor "
+        "importancia, con 1 o 2 subideas cada una. Cada label tiene máximo 5 palabras y cada description es una "
+        "sola oración clara en español sencillo. Si recibes información de internet o archivos, respétala; no "
+        "inventes datos, fechas ni cifras. La página numera la información y dibuja el mapa, así que no escribas "
+        "números de lista, tablas ni explicaciones fuera del bloque."
+    )
+
 def limpiar_texto(texto):
     texto = re.sub(r'[*#|]', '', texto)
     texto = re.sub(r'\d+\.\s*', '- ', texto)
@@ -573,6 +601,32 @@ HTML = r"""
             .barra-carga-container { width: 80%; bottom: 8%; }
             .texto-porcentaje { bottom: 12%; }
         }
+        .studyviz-card, .mathviz-card { white-space: normal; }
+        .md-p { margin: 8px 0; }
+        .md-heading { font-weight: bold; font-size: 1.08rem; margin: 16px 0 6px; }
+        .md-item { display: flex; gap: 8px; margin: 4px 0 4px 8px; }
+        .md-linea { border: 0; border-top: 1px solid #c9dff0; margin: 14px 0; }
+        .md-tabla { overflow-x: auto; margin: 10px 0; }
+        .md-tabla table { border-collapse: collapse; width: 100%; background: #fff; font-size: 0.92rem; }
+        .md-tabla th, .md-tabla td { border: 1px solid #c9dff0; padding: 8px 10px; text-align: left; vertical-align: top; }
+        .md-tabla th { background: #e0f0ff; color: #2a6f97; }
+        .mapa-titulo { font-weight: bold; color: #2a6f97; margin: 16px 0 8px; }
+        .mapa-fila { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 7px; padding: 7px 9px; text-align: left; border-radius: 10px; cursor: pointer; }
+        .mapa-fila > span { flex: 0 0 30px; height: 30px; border-radius: 9px; border: 2px solid; font-weight: bold; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+        .mapa-fila small { display: block; color: #667; font-size: 0.72rem; font-weight: bold; }
+        .mapa-fila.nivel-0, .mapa-fila.nivel-1 { background: #fff; border-left: 5px solid; box-shadow: 0 1px 5px rgba(0,0,0,0.07); }
+        .mapa-fila.nivel-2 { margin-left: 24px; }
+        .mapa-fila.nivel-3 { margin-left: 48px; }
+        .mapa-fila.activo { background: #fff3bf; }
+        .mapa-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 9px; font-size: 0.85rem; }
+        .mapa-opciones button { border: 1px solid #a9cfe8; background: #fff; color: #2a6f97; border-radius: 20px; padding: 6px 12px; cursor: pointer; font-size: 0.82rem; }
+        .mapa-opciones button.elegido { background: #2a6f97; border-color: #2a6f97; color: #fff; font-weight: bold; }
+        .mapa-opciones button.mapa-boton { background: #e0f0ff; border-color: #4aa3df; font-weight: bold; }
+        .mapa-lienzo { overflow: auto; border-radius: 14px; padding: 10px; border: 1px solid #d8e7f0; }
+        .mapa-lienzo svg { display: block; margin: auto; width: 100%; max-height: 70vh; height: auto; }
+        .mapa-nodo { cursor: pointer; }
+        .mapa-nodo.activo { filter: drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 3px #ffb300); }
+        .main-chat, .mensaje { min-width: 0; }
     </style>
 </head>
 <body>
@@ -967,11 +1021,34 @@ HTML = r"""
 
         // ========== RESPUESTAS ANIMADAS + MARKDOWN + GRÁFICAS ==========
         function limpiarMarkdownVisual(texto) {
-            texto = texto.replace(/^#{1,6}\s+(.+)$/gm, '<div class="md-heading">$1</div>');
-            texto = texto.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-            texto = texto.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>');
-            texto = texto.replace(/^\s*[-•]\s+/gm, '• ');
-            return texto.replace(/\n{3,}/g, '\n\n').replace(/\n/g, '<br>');
+            const formulas = [];
+            texto = texto.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+\$/g, f => `@@F${formulas.push(f) - 1}@@`);
+            const estilo = t => t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '<em>$1</em>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+            const esRegla = t => /^\s*([-*_])(\s*\1){2,}\s*$/.test(t);
+            const esSeparador = t => t.includes('|') && /^[\s|:-]+$/.test(t) && t.includes('-');
+            const celdas = t => t.trim().replace(/^\||\|$/g, '').split('|').map(c => estilo(c.trim()));
+            const lineas = texto.split('\n'), salida = [];
+            for (let i = 0; i < lineas.length; i++) {
+                const l = lineas[i].trim();
+                if (!l) continue;
+                if (l.startsWith('|') || (l.includes('|') && esSeparador(lineas[i + 1] || ''))) {
+                    const filas = [];
+                    while (i < lineas.length && lineas[i].includes('|')) { if (!esSeparador(lineas[i])) filas.push(celdas(lineas[i])); i++; }
+                    i--;
+                    if (!filas.length) continue;
+                    const fila = (f, etiqueta) => '<tr>' + f.map(c => `<${etiqueta}>${c}</${etiqueta}>`).join('') + '</tr>';
+                    salida.push(`<div class="md-tabla"><table><thead>${fila(filas[0], 'th')}</thead><tbody>${filas.slice(1).map(f => fila(f, 'td')).join('')}</tbody></table></div>`);
+                    continue;
+                }
+                let m;
+                if (esRegla(l)) salida.push('<hr class="md-linea">');
+                else if ((m = l.match(/^#{1,6}\s+(.+)$/))) salida.push(`<div class="md-heading">${estilo(m[1].replace(/\*\*/g, ''))}</div>`);
+                else if (l.startsWith('<') || l.startsWith('@@@')) salida.push(l);
+                else if ((m = l.match(/^(?:[-*•]\s+|(\d+[.)])\s+)(.+)$/))) salida.push(`<div class="md-item"><span>${m[1] || '•'}</span><div>${estilo(m[2])}</div></div>`);
+                else salida.push(`<div class="md-p">${estilo(l.replace(/^>\s*/, ''))}</div>`);
+            }
+            return salida.join('').replace(/@@F(\d+)@@/g, (m, n) => formulas[n].replace(/</g, '&lt;'));
         }
         function evaluarFormulaGrafica(formula,x) {
             let f=String(formula).trim().replace(/\^/g,'**').replace(/\bpi\b/gi,'Math.PI').replace(/\bsqrt\s*\(/gi,'Math.sqrt(').replace(/\bsin\s*\(/gi,'Math.sin(').replace(/\bcos\s*\(/gi,'Math.cos(').replace(/\btan\s*\(/gi,'Math.tan(').replace(/\blog\s*\(/gi,'Math.log10(').replace(/\bln\s*\(/gi,'Math.log(').replace(/\bexp\s*\(/gi,'Math.exp(').replace(/\babs\s*\(/gi,'Math.abs(');
@@ -1045,32 +1122,35 @@ HTML = r"""
                 return `@@@${prefix.toUpperCase()}_${i}@@@`;
             };
             // Acepta ```studyviz, ``` studyviz y bloques JSON que contienen type: studyviz.
-            texto=texto.replace(/```[ \t]*(studyviz|studyviz\s+json)\s*\n?([\s\S]*?)```/gi,(m,t,j)=>poner(studies,j,'SV'));
+            texto=texto.replace(/```[ \t]*(studyviz|studyviz\s+json)\s*\n?([\s\S]*?)(?:```|$)/gi,(m,t,j)=>poner(studies,j,'SV'));
             texto=texto.replace(/```[ \t]*(plotly|plotly\s+json)\s*\n?([\s\S]*?)```/gi,(m,t,j)=>poner(graficas,j,'PLOT'));
             texto=texto.replace(/```[ \t]*(mathviz|mathviz\s+json)\s*\n?([\s\S]*?)```/gi,(m,t,j)=>poner(visuals,j,'MV'));
             // Fallback: si el modelo puso el JSON como ```json, detectamos su type sin convertir otros JSON.
             texto=texto.replace(/```[ \t]*json\s*\n?([\s\S]*?)```/gi,(m,j)=>{
                 try{
                     const cfg=JSON.parse(j.trim()),type=String(cfg?.type||'').toLowerCase();
-                    if(['conceptmap','mindmap','hierarchy','knowledge','relations','timeline','compare','matrix','causeeffect','process','cycle','flashcards','quiz','exam','practice','procedure','summary','studyguide','studyplan','lab','progress'].includes(type)) return poner(studies,j,'SV');
+                    if(['conceptmap','mindmap','hierarchy','knowledge','relations','timeline','compare','matrix','causeeffect','process','cycle','flashcards','quiz','exam','practice','procedure','summary','studyguide','studyplan','lab','progress'].includes(type)||type==='brainstorm') return poner(studies,j,'SV');
                     if(['venn','sets','geometry','points','vectors','vector','function','graph','equation','inequality','statistics','coordinate','coordinates','analyticgeometry','trigonometry','probability'].includes(type)) return poner(visuals,j,'MV');
                     if(cfg?.data && Array.isArray(cfg.data.data)) return poner(graficas,j,'PLOT');
                 }catch(e){}
                 return m;
             });
             texto=limpiarMarkdownVisual(texto);
-            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
-            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación matemática...</div>`);});
-            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@SV_${i}@@@`,`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando mapa/diagrama...</div>`);});
+            graficas.forEach((json,i)=>{const id='plot-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@PLOT_${i}@@@`,()=>`<div class="plotly-placeholder" id="${id}" data-plotly='${json.replace(/'/g,"&#39;")}'>📊 Cargando gráfica interactiva...</div>`);});
+            visuals.forEach((json,i)=>{const id='mv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@MV_${i}@@@`,()=>`<div class="mathviz-placeholder" id="${id}" data-mathviz='${json.replace(/'/g,"&#39;")}'>📐 Cargando representación matemática...</div>`);});
+            studies.forEach((json,i)=>{const id='sv-'+Math.random().toString(36).substr(2,9);texto=texto.replace(`@@@SV_${i}@@@`,()=>`<div class="studyviz-placeholder" id="${id}" data-studyviz='${json.replace(/'/g,"&#39;")}'>🧠 Cargando mapa/diagrama...</div>`);});
             return texto;
         }
         async function escribirRespuestaProgresiva(el,html,hermana) {
-            const tmp=document.createElement('div');tmp.innerHTML=html;const textoPlano=tmp.innerText||tmp.textContent||'';
-            el.innerHTML=`<b>${escapeHtml(hermana)}:</b>`;const span=document.createElement('span');el.appendChild(span);
-            if(!textoPlano.trim()){el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;return;}
-            const velocidad=Math.max(8,Math.min(26,7000/Math.max(textoPlano.length,250)));let i=0;
-            while(i<textoPlano.length){i+=textoPlano.length>1800?4:textoPlano.length>800?3:2;span.textContent=textoPlano.slice(0,i);const contenedorChat=el.closest('#chat')||el.parentElement;if(contenedorChat){contenedorChat.scrollTop=contenedorChat.scrollHeight;}await new Promise(r=>setTimeout(r,velocidad));}
-            el.innerHTML=`<b>${escapeHtml(hermana)}:</b> ${html}`;const contenedorChat=el.closest('#chat')||el.parentElement;if(contenedorChat){contenedorChat.scrollTop=contenedorChat.scrollHeight;}
+            el.innerHTML = `<b>${escapeHtml(hermana)}:</b> ${html}`;
+            const bloques = [...el.children].slice(1);
+            bloques.forEach(b => b.style.display = 'none');
+            for (const bloque of bloques) {
+                bloque.style.display = '';
+                const chat = el.closest('#chat');
+                if (chat) chat.scrollTop = chat.scrollHeight;
+                await new Promise(r => setTimeout(r, 60));
+            }
         }
         function renderizarPlotsPendientes(contenedor) {
             if(!window.Plotly)return;
@@ -1085,7 +1165,272 @@ HTML = r"""
 
         // ========== 21 HERRAMIENTAS VISUALES DE ESTUDIO ==========
         function studyvizEsc(v){return escapeHtml(String(v??''));}
+        const TIPOS_MAPA = ['conceptmap','mindmap','hierarchy','knowledge','relations','network','diagram','brainstorm'];
+        const FORMAS_MAPA = ['Árbol', 'Raíces', 'Horizontal', 'Dos lados', 'Escalonado', 'Llaves', 'Columnas', 'Panal', 'Araña', 'Flor', 'Burbujas', 'Constelación'];
+        // fondo del mapa, relleno de las casillas, color de los números y colores de las ramas
+        const TEMAS_MAPA = {
+            'Colores':  { fondo: '#ffffff', relleno: '#ffffff', colores: ['#2a6f97', '#d6336c', '#2b8a3e', '#d9480f', '#6741d9', '#0b7285', '#8d6200'] },
+            'Pastel':   { fondo: '#fffaf3', relleno: null, numero: '#343a40', colores: ['#7aa2f7', '#f783ac', '#69db7c', '#ffa94d', '#b197fc', '#66d9e8', '#fcc419'] },
+            'Sakura':   { fondo: '#fff0f6', relleno: '#ffffff', colores: ['#a61e4d', '#d6336c', '#c2255c', '#9c36b5', '#e64980', '#862e9c', '#b0306a'] },
+            'Océano':   { fondo: '#e7f5ff', relleno: '#ffffff', colores: ['#0b3d66', '#1864ab', '#0b7285', '#1971c2', '#087f5b', '#364fc7', '#0c8599'] },
+            'Noche':    { fondo: '#14172b', relleno: '#222743', colores: ['#74c0fc', '#ff8fab', '#8ce99a', '#ffc078', '#c0a6ff', '#66e3f0', '#ffe066'] },
+            'Pizarra':  { fondo: '#1f4a3a', relleno: '#285c49', colores: ['#ffffff', '#ffe066', '#ffc9de', '#b2f2bb', '#a5d8ff', '#ffd8a8', '#e5dbff'] },
+        };
+
+        // Convierte cualquiera de los formatos que devuelve la IA en un solo árbol.
+        function arbolDelMapa(cfg) {
+            const d = cfg.data || cfg;
+            const lista = v => Array.isArray(v) ? v : v && typeof v === 'object' ? Object.entries(v).map(([k, x]) =>
+                Array.isArray(x) ? { label: k, children: x } : typeof x === 'object' && x ? { label: k, ...x } : { label: k, description: x }) : [];
+            const nombre = n => String(typeof n === 'object' && n ? n.label ?? n.name ?? n.title ?? n.text ?? n.topic ?? n.idea ?? n.id ?? '' : n);
+            const detalle = n => String(n?.description ?? n?.detail ?? n?.info ?? n?.descripcion ?? '');
+            const hijos = n => lista(n?.children ?? n?.branches ?? n?.subnodes ?? n?.subtopics ?? n?.items ?? n?.ideas);
+            const crear = n => ({ t: nombre(n), d: detalle(n), h: hijos(n).map(crear) });
+            const principal = d.root ?? d.central ?? d.main ?? d.centralIdea ?? d.mainIdea;
+            const enlaces = lista(d.links ?? d.edges ?? d.connections ?? d.relations);
+            const nodos = lista(d.branches ?? d.nodes ?? d.ideas ?? d.items ?? d.concepts ?? d.topics ?? d.children);
+            if (!enlaces.length) {
+                const raiz = typeof principal === 'object' && principal ? crear(principal) : { t: String(principal || cfg.title || 'Tema'), d: detalle(d), h: [] };
+                raiz.h.push(...nodos.map(crear));
+                return raiz;
+            }
+            // Formato de red (nodos y conexiones): se arma un árbol desde el tema central.
+            const claves = new Map();
+            const items = nodos.map((n, i) => {
+                const item = { ...crear(n), h: [] };
+                [n?.id, n?.key, nombre(n), i].forEach(k => { if (k !== undefined && !claves.has(String(k))) claves.set(String(k), item); });
+                return item;
+            });
+            const buscar = k => claves.get(String(typeof k === 'object' && k ? k.id ?? nombre(k) : k));
+            const pares = enlaces.map(e => [buscar(e.source ?? e.from), buscar(e.target ?? e.to)]).filter(([a, b]) => a && b && a !== b);
+            const raiz = (principal !== undefined && buscar(principal)) || items.find(n => pares.some(p => p[0] === n) && !pares.some(p => p[1] === n))
+                || (principal ? { t: nombre(principal), d: '', h: [] } : items[0]) || { t: cfg.title || 'Tema', d: '', h: [] };
+            const vistos = new Set([raiz]), cola = [raiz];
+            while (cola.length) {
+                const actual = cola.shift();
+                pares.filter(p => p[0] === actual && !vistos.has(p[1])).forEach(([, hijo]) => { vistos.add(hijo); actual.h.push(hijo); cola.push(hijo); });
+                if (!cola.length) { const suelto = items.find(n => !vistos.has(n)); if (suelto) { vistos.add(suelto); raiz.h.push(suelto); cola.push(suelto); } }
+            }
+            return raiz;
+        }
+
+        // Solo lo más importante: 6 ideas principales, 3 detalles por idea y 2 apoyos por detalle.
+        function resumirMapa(n, nivel = 0) {
+            n.h = nivel < 3 ? n.h.slice(0, [6, 3, 2][nivel]) : [];
+            n.h.forEach(h => resumirMapa(h, nivel + 1));
+            return n;
+        }
+
+        // Numera los conceptos y guarda a qué rama pertenece cada uno.
+        function numerarMapa(raiz) {
+            const nodos = [];
+            (function recorrer(n, nivel, padre, rama) {
+                Object.assign(n, { nivel, padre, rama, numero: nodos.length + 1 });
+                nodos.push(n);
+                n.h.forEach((h, i) => recorrer(h, nivel + 1, n, nivel ? rama : i + 1));
+            })(raiz, 0, null, 0);
+            return nodos;
+        }
+
+        function estiloNodo(n, tema) {
+            const color = tema.colores[n.rama ? (n.rama - 1) % (tema.colores.length - 1) + 1 : 0];
+            if (!n.nivel) return { color, relleno: color, numero: tema.fondo };
+            return { color, relleno: tema.relleno || color + '40', numero: tema.numero || color };
+        }
+
+        function dibujarMapa(raiz, forma, nombreTema) {
+            const tema = TEMAS_MAPA[nombreTema], nodos = numerarMapa(raiz);
+            let hojas = 0, fondoNivel = 0;
+            (function medir(n) {
+                fondoNivel = Math.max(fondoNivel, n.nivel);
+                n.h.forEach(medir);
+                n.pos = n.h.length ? (n.h[0].pos + n.h[n.h.length - 1].pos) / 2 : hojas++;
+            })(raiz);
+            const angulo = n => 2 * Math.PI * (n.pos + 0.5) / Math.max(hojas, 1) - Math.PI / 2;
+            const radio = Math.max(105, hojas * 70 / (2 * Math.PI * Math.max(fondoNivel, 1)));
+            const polar = (n, r) => { n.x = Math.cos(angulo(n)) * r; n.y = Math.sin(angulo(n)) * r; };
+            const descendientes = n => n.h.flatMap(h => [h, ...descendientes(h)]);
+            const fondos = [];   // adornos que van detrás de las líneas
+            let margen = 50;
+
+            if (forma === 'Árbol') nodos.forEach(n => { n.x = n.pos * 72; n.y = n.nivel * 105; });
+            else if (forma === 'Raíces') nodos.forEach(n => { n.x = n.pos * 74; n.y = -n.nivel * 115 - (n.nivel ? Math.abs(n.pos - raiz.pos) * 6 : 0); });
+            else if (forma === 'Panal') nodos.forEach(n => { n.x = n.pos * 72; n.y = n.nivel * 112 + (Math.round(n.pos) % 2) * 22; });
+            else if (forma === 'Horizontal' || forma === 'Llaves') nodos.forEach(n => { n.x = n.nivel * (forma === 'Llaves' ? 120 : 150); n.y = n.pos * 60; });
+            else if (forma === 'Escalonado') nodos.forEach((n, i) => { n.x = n.nivel * 100; n.y = i * 54; });
+            else if (forma === 'Dos lados') {
+                const corte = Math.ceil(raiz.h.length / 2);
+                raiz.x = 0; raiz.y = 0;
+                [[raiz.h.slice(0, corte), 1], [raiz.h.slice(corte), -1]].forEach(([ramas, lado]) => {
+                    let fila = 0;
+                    const colocar = n => {
+                        n.h.forEach(colocar);
+                        n.x = lado * n.nivel * 125;
+                        n.y = n.h.length ? (n.h[0].y + n.h[n.h.length - 1].y) / 2 : fila++ * 60;
+                    };
+                    ramas.forEach(colocar);
+                    ramas.flatMap(r => [r, ...descendientes(r)]).forEach(n => n.y -= (fila - 1) * 30);
+                });
+            } else if (forma === 'Columnas') {
+                let inicio = 0;
+                raiz.h.forEach(r => {
+                    const grupo = [r, ...descendientes(r)];
+                    const ancho = 100 + (Math.max(...grupo.map(n => n.nivel)) - 1) * 28;
+                    grupo.forEach((n, i) => { n.x = inicio + 46 + (n.nivel - 1) * 28; n.y = 110 + i * 56; });
+                    const color = estiloNodo(r, tema).color;
+                    fondos.push(`<rect x="${inicio + 4}" y="74" width="${ancho - 8}" height="${grupo.length * 56 + 14}" rx="16" fill="${color}" opacity="0.14"/>`);
+                    inicio += ancho;
+                });
+                raiz.x = inicio / 2; raiz.y = 0;
+            } else if (forma === 'Burbujas') {
+                const anillo = Math.max(170, raiz.h.length * 190 / (2 * Math.PI));
+                raiz.x = 0; raiz.y = 0;
+                raiz.h.forEach((r, i) => {
+                    const a = 2 * Math.PI * i / raiz.h.length - Math.PI / 2;
+                    r.x = Math.cos(a) * anillo; r.y = Math.sin(a) * anillo;
+                    const alrededor = (p, direccion, distancia) => p.h.forEach((h, j) => {
+                        const b = direccion + (j - (p.h.length - 1) / 2) * 1.25;
+                        h.x = p.x + Math.cos(b) * distancia; h.y = p.y + Math.sin(b) * distancia;
+                        alrededor(h, b, 68);
+                    });
+                    alrededor(r, a, 76);
+                });
+            } else nodos.forEach((n, i) => polar(n, radio * n.nivel * (forma === 'Constelación' && n.nivel ? 1 + ((i * 37) % 7 - 3) * 0.05 : 1)));
+
+            // En las formas redondas se separan las casillas que hayan quedado encimadas.
+            if (['Araña', 'Flor', 'Burbujas', 'Constelación'].includes(forma)) {
+                for (let vuelta = 0; vuelta < 400; vuelta++) {
+                    let movido = false;
+                    for (let i = 0; i < nodos.length; i++) for (let j = i + 1; j < nodos.length; j++) {
+                        const a = nodos[i], b = nodos[j];
+                        let dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+                        const minimo = i ? 70 : 76;
+                        if (dist >= minimo) continue;
+                        if (!dist) { dx = 1; dy = j % 3 - 1; dist = Math.hypot(dx, dy); }
+                        const paso = (minimo - Math.hypot(b.x - a.x, b.y - a.y) + 1) / (i ? 2 : 1);
+                        if (i) { a.x -= dx / dist * paso; a.y -= dy / dist * paso; }
+                        b.x += dx / dist * paso; b.y += dy / dist * paso;
+                        movido = true;
+                    }
+                    if (!movido) break;
+                }
+            }
+            if (forma === 'Flor') raiz.h.forEach(r => {
+                const largo = Math.hypot(r.x, r.y), giro = Math.atan2(r.y, r.x) * 180 / Math.PI, color = estiloNodo(r, tema).color;
+                fondos.push(`<ellipse cx="${r.x / 2}" cy="${r.y / 2}" rx="${largo / 2 + 34}" ry="38" transform="rotate(${giro} ${r.x / 2} ${r.y / 2})" fill="${color}" opacity="0.2"/>`);
+                margen = 75;
+            });
+            if (forma === 'Burbujas') raiz.h.forEach(r => {
+                const alcance = Math.max(0, ...descendientes(r).map(n => Math.hypot(n.x - r.x, n.y - r.y))) + 40, color = estiloNodo(r, tema).color;
+                fondos.push(`<circle cx="${r.x}" cy="${r.y}" r="${alcance}" fill="${color}" opacity="0.14"/>`);
+                margen = Math.max(margen, alcance + 10);
+            });
+
+            const lineas = nodos.filter(n => n.padre).map(n => {
+                const p = n.padre, color = estiloNodo(n, tema).color, mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2;
+                let camino = `M${p.x},${p.y} L${n.x},${n.y}`, grosor = 2.5, extra = '';
+                if (forma === 'Árbol') camino = `M${p.x},${p.y} V${my} H${n.x} V${n.y}`;
+                if (forma === 'Raíces') { camino = `M${p.x},${p.y} C${p.x},${my} ${n.x},${my} ${n.x},${n.y}`; grosor = Math.max(2.5, 9 - n.nivel * 2.5); }
+                if (forma === 'Horizontal' || forma === 'Dos lados') camino = `M${p.x},${p.y} C${mx},${p.y} ${mx},${n.y} ${n.x},${n.y}`;
+                if (forma === 'Escalonado') camino = `M${p.x},${p.y} V${n.y} H${n.x}`;
+                if (forma === 'Columnas') camino = p.nivel ? `M${p.x},${p.y} V${n.y} H${n.x}` : `M${p.x},${p.y} V42 H${n.x} V${n.y}`;
+                if (forma === 'Constelación') { grosor = 1.8; extra = ' stroke-dasharray="3 5"'; }
+                if (forma === 'Flor' || forma === 'Burbujas') grosor = 1.8;
+                if (forma === 'Llaves') {
+                    if (n !== p.h[0]) return '';
+                    const x = p.x + 62, arriba = n.y - 18, abajo = p.h[p.h.length - 1].y + 18, medio = p.y;
+                    camino = `M${x + 22},${arriba} Q${x},${arriba} ${x},${arriba + 10} L${x},${medio - 10} Q${x},${medio} ${x - 14},${medio} Q${x},${medio} ${x},${medio + 10} L${x},${abajo - 10} Q${x},${abajo} ${x + 22},${abajo}`;
+                }
+                return `<path d="${camino}" fill="none" stroke="${color}" stroke-width="${grosor}"${extra}/>`;
+            }).join('');
+
+            const poligono = (n, puntos, r1, r2) => Array.from({ length: puntos }, (_, i) => {
+                const a = 2 * Math.PI * i / puntos - Math.PI / 2, r = i % 2 ? r2 : r1;
+                return `${n.x + Math.cos(a) * r},${n.y + Math.sin(a) * r}`;
+            }).join(' ');
+            const cajas = nodos.map(n => {
+                const e = estiloNodo(n, tema), pintura = `fill="${e.relleno}" stroke="${e.color}" stroke-width="3"`;
+                const grande = n.nivel ? 0 : 6;
+                let figura = `<rect x="${n.x - 28}" y="${n.y - 20}" width="56" height="40" rx="10" ${pintura}/>`;
+                if (['Araña', 'Flor', 'Burbujas', 'Raíces'].includes(forma)) figura = `<circle cx="${n.x}" cy="${n.y}" r="${(n.nivel ? 24 : 30)}" ${pintura}/>`;
+                if (forma === 'Panal') figura = `<polygon points="${poligono(n, 6, 30 + grande, 30 + grande)}" ${pintura}/>`;
+                if (forma === 'Constelación') figura = `<polygon points="${poligono(n, 16, 32 + grande, 24 + grande)}" ${pintura} stroke-linejoin="round"/>`;
+                // Las casillas opacas de fondo evitan que las líneas tapen el número en el tema Pastel.
+                const base = tema.relleno ? '' : figura.replace(pintura, `fill="${tema.fondo}"`);
+                return `<g class="mapa-nodo" data-n="${n.numero}" data-x="${n.x}" data-y="${n.y}">${base}${figura}` +
+                    `<text x="${n.x}" y="${n.y + 7}" text-anchor="middle" font-size="20" font-weight="bold" fill="${e.numero}">${n.numero}</text></g>`;
+            }).join('');
+
+            const xs = nodos.map(n => n.x), ys = nodos.map(n => n.y);
+            const x0 = Math.min(...xs) - margen, y0 = Math.min(...ys) - margen;
+            const ancho = Math.max(...xs) - x0 + margen, alto = Math.max(...ys) - y0 + margen;
+            return `<svg viewBox="${x0} ${y0} ${ancho} ${alto}" data-ancho="${ancho}" role="img" aria-label="Mapa numerado">${fondos.join('')}${lineas}${cajas}</svg>`;
+        }
+
+        function mapaNumerado(el, cfg) {
+            const raiz = resumirMapa(arbolDelMapa(cfg)), nodos = numerarMapa(raiz);
+            const mental = ['mindmap', 'brainstorm'].includes(String(cfg.type).toLowerCase());
+            const clave = 'miku_diseno_' + (mental ? 'mental' : 'conceptual');
+            const temas = Object.keys(TEMAS_MAPA);
+            let forma = mental ? 'Flor' : 'Árbol', tema = mental ? 'Pastel' : 'Colores', grande = false;
+            try {
+                const g = JSON.parse(localStorage.getItem(clave));
+                if (FORMAS_MAPA.includes(g?.forma) && TEMAS_MAPA[g?.tema]) ({ forma, tema } = g);
+            } catch (e) { /* sin diseño guardado */ }
+            const etiquetas = ['🎯 Tema central', '⭐ Idea importante'];
+            const info = nodos.map(n => `<div class="mapa-fila nivel-${Math.min(n.nivel, 3)}" data-n="${n.numero}"><span>${n.numero}</span><div>` +
+                (etiquetas[n.nivel] ? `<small>${etiquetas[n.nivel]}</small>` : '') +
+                `<strong>${studyvizEsc(n.t)}</strong>${n.d ? ': ' + studyvizEsc(n.d) : ''}</div></div>`).join('');
+            const chips = (grupo, nombres) => nombres.map(x => `<button type="button" data-${grupo}="${x}">${x}</button>`).join('');
+            el.innerHTML = `<div class="studyviz-head">🧠 ${studyvizEsc(cfg.title || 'Mapa')}</div><div class="studyviz-body">` +
+                `<div class="mapa-titulo">📚 Información importante</div>${info}` +
+                `<div class="mapa-titulo">🗺️ Mapa: cada número muestra dónde va el concepto (toca uno para ubicarlo)</div>` +
+                `<div class="mapa-opciones"><b>Forma:</b>${chips('forma', FORMAS_MAPA)}</div>` +
+                `<div class="mapa-opciones"><b>Colores:</b>${chips('tema', temas)}</div>` +
+                `<div class="mapa-opciones"><button type="button" class="mapa-boton" data-accion="siguiente"></button>` +
+                `<button type="button" class="mapa-boton" data-accion="sorpresa">🎲 Sorpréndeme</button>` +
+                `<button type="button" class="mapa-boton" data-accion="zoom"></button></div><div class="mapa-lienzo"></div></div>`;
+            const lienzo = el.querySelector('.mapa-lienzo');
+            const marcar = numero => el.querySelectorAll('.mapa-fila, .mapa-nodo').forEach(x => x.classList.toggle('activo', x.dataset.n === numero));
+            const pintar = () => {
+                lienzo.style.background = TEMAS_MAPA[tema].fondo;
+                lienzo.innerHTML = dibujarMapa(raiz, forma, tema);
+                const svg = lienzo.firstChild;
+                if (grande) Object.assign(svg.style, { width: svg.dataset.ancho + 'px', maxWidth: 'none', maxHeight: 'none' });
+                el.querySelectorAll('[data-forma], [data-tema]').forEach(b => b.classList.toggle('elegido', b.dataset.forma === forma || b.dataset.tema === tema));
+                el.querySelector('[data-accion="siguiente"]').textContent = `🔄 Cambiar forma (${FORMAS_MAPA.indexOf(forma) + 1}/${FORMAS_MAPA.length})`;
+                el.querySelector('[data-accion="zoom"]').textContent = grande ? '🗺️ Ver completo' : '🔍 Agrandar';
+                // Cada número de la información usa los mismos colores que su casilla del mapa.
+                el.querySelectorAll('.mapa-fila').forEach(fila => {
+                    const e = estiloNodo(nodos[fila.dataset.n - 1], TEMAS_MAPA[tema]);
+                    Object.assign(fila.firstChild.style, { background: e.relleno, color: e.numero, borderColor: e.color });
+                    fila.style.borderLeftColor = e.color;
+                });
+            };
+            const azar = (lista, actual) => { const otras = lista.filter(x => x !== actual); return otras[Math.floor(Math.random() * otras.length)]; };
+            el.onclick = ev => {
+                const objetivo = ev.target.closest('button, .mapa-nodo, .mapa-fila');
+                if (!objetivo) return;
+                if (objetivo.matches('.mapa-nodo, .mapa-fila')) {
+                    marcar(objetivo.dataset.n);
+                    const destino = el.querySelector(`${objetivo.matches('.mapa-nodo') ? '.mapa-fila' : '.mapa-nodo'}[data-n="${objetivo.dataset.n}"]`);
+                    destino.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                    return;
+                }
+                const { forma: f, tema: t, accion } = objetivo.dataset;
+                if (f) forma = f;
+                if (t) tema = t;
+                if (accion === 'siguiente') forma = FORMAS_MAPA[(FORMAS_MAPA.indexOf(forma) + 1) % FORMAS_MAPA.length];
+                if (accion === 'sorpresa') { forma = azar(FORMAS_MAPA, forma); tema = azar(temas, tema); }
+                if (accion === 'zoom') grande = !grande;
+                try { localStorage.setItem(clave, JSON.stringify({ forma, tema })); } catch (e) { /* sin almacenamiento */ }
+                pintar();
+            };
+            pintar();
+        }
+
         function studyvizRender(el,cfg){
+            if (TIPOS_MAPA.includes(String(cfg.type||'').toLowerCase())) return mapaNumerado(el, cfg);
             const d=cfg.data||{},type=String(cfg.type||'').toLowerCase(),title=cfg.title||'Material de estudio';
             const arr=v=>Array.isArray(v)?v:(v==null||v===''?[]:[v]);
             const txt=(v,fallback='')=>{
@@ -1171,7 +1516,7 @@ HTML = r"""
             }
         }
         function renderizarStudyVizPendientes(contenedor){
-            contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz'));el.className='studyviz-card';studyvizRender(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso de estudio.</div>';}});
+            contenedor.querySelectorAll('.studyviz-placeholder[data-studyviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-studyviz').replace(/,\s*([}\]])/g,'$1'));el.className='studyviz-card';studyvizRender(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar el recurso de estudio.</div>';}});
             // Si el modelo dejó un bloque studyviz sin convertir, lo procesa una segunda vez.
             contenedor.querySelectorAll('pre,code').forEach(n=>{const raw=n.textContent||'';if(/```?\s*studyviz|\"type\"\s*:\s*\"(conceptmap|mindmap|timeline|causeeffect|compare|process)\"/i.test(raw)){const tmp=document.createElement('div');tmp.innerHTML=procesarRespuestaConGraficos(raw);if(tmp.querySelector('.studyviz-placeholder')){n.parentElement.replaceWith(tmp);renderizarStudyVizPendientes(tmp);}}});
         }
@@ -2124,8 +2469,15 @@ def responder():
     es_mate = es_peticion_matematica(mensaje)
     es_estudio = es_peticion_estudio(mensaje)
 
+    tipo_mapa = detectar_mapa(mensaje)
+
     # Construcción del prompt según el tipo de petición
-    if es_investigacion:
+    if tipo_mapa:
+        # Instrucciones cortas: así queda espacio para un mapa completo
+        prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{formato_mapa(tipo_mapa)}"
+        max_tokens_respuesta = 3500
+        instruccion = "Entrega el saludo breve y el bloque studyviz completo, sin tablas ni texto adicional."
+    elif es_investigacion:
         prompt_sistema = f"{PERSONALIDADES[hermana]}\n\n{INSTRUCCIONES_ESTUDIO}\n\n{HERRAMIENTAS_ESTUDIO_21}\n\nEl usuario te pidió una investigación. Responde de forma completa y útil, pero mantén tu personalidad cálida. Tu especialidad es {ESPECIALIDADES[hermana]}."
         max_tokens_respuesta = 2800
         instruccion = "Haz una investigación completa, clara y bien organizada, con tu tono amable."
@@ -2144,7 +2496,10 @@ def responder():
         instruccion = "Responde de forma natural, cálida y conversacional. Sé breve o mediana."
 
     mensajes_para_api = [{"role": "system", "content": prompt_sistema}]
-    mensajes_para_api.extend(historial_chat[-MAX_TURNOS * 2:])
+    if tipo_mapa:
+        mensajes_para_api.extend({"role": m["role"], "content": m["content"][:1500]} for m in historial_chat[-2:])
+    else:
+        mensajes_para_api.extend(historial_chat[-MAX_TURNOS * 2:])
     if contenido_archivos:
         mensajes_para_api.append({"role": "system", "content": "El usuario envió estos archivos:\n" + contenido_archivos})
     mensajes_para_api.append({"role": "system", "content": instruccion})
@@ -2157,7 +2512,7 @@ def responder():
             try:
                 resultados = DDGS().text(query, max_results=6)
                 info_web = "\n".join([f"- {r['title']}: {r['body']}" for r in resultados])
-                mensajes_para_api.insert(-1, {"role": "system", "content": f"Información de internet:\n{info_web}"})
+                mensajes_para_api.insert(-1, {"role": "system", "content": f"Información de internet:\n{info_web[:3500]}"})
             except:
                 pass
             # Imágenes solo para investigaciones
@@ -2180,12 +2535,10 @@ def responder():
             model="openai/gpt-oss-120b",
             messages=mensajes_para_api,
             temperature=0.55 if (es_mate or es_investigacion) else 0.75,
-            max_tokens=max_tokens_respuesta
+            max_tokens=max_tokens_respuesta,
+            reasoning_effort="low" if tipo_mapa else "medium"
         )
         respuesta_cruda = completion.choices[0].message.content
-        respuesta_cruda = re.sub(r'\*\*(.*?)\*\*', r'\1', respuesta_cruda)
-        respuesta_cruda = re.sub(r'(?<!\*)\*([^*\n]+)\*(?!\*)', r'\1', respuesta_cruda)
-        respuesta_cruda = re.sub(r'^#{1,6}\s+', '', respuesta_cruda, flags=re.MULTILINE)
         respuesta_final = respuesta_cruda.strip()
 
         # Si es investigación y hay imágenes, el modelo ya las tiene en contexto; opcionalmente las añadimos al final
@@ -2212,6 +2565,7 @@ def responder():
             historiales[user_id][hermana] = historial_chat[-MAX_TURNOS * 2:]
         return jsonify({"respuesta": respuesta_final})
     except Exception as e:
+        app.logger.exception("Error en /responder")
         return jsonify({"respuesta": "Hubo un pequeño problema de conexión. ¿Puedes intentar de nuevo? Estoy aquí. 💙"})
 
 @app.errorhandler(429)
