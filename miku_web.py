@@ -1,4 +1,4 @@
-from flask import Flask, render_template_string, request, jsonify, session, redirect, url_for, send_from_directory
+from flask import Flask, render_template_string, request, jsonify, session, redirect, url_for, send_from_directory, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 import os
@@ -708,6 +708,42 @@ HTML = r"""
         .mapa-lienzo svg { display: block; margin: auto; width: 100%; max-height: 70vh; height: auto; }
         .mapa-nodo { cursor: pointer; }
         .mapa-nodo.activo { filter: drop-shadow(0 0 7px #ffb300) drop-shadow(0 0 3px #ffb300); }
+        .pres { white-space: normal; background: #fff; border: 2px solid #cfe7f7; border-radius: 14px; padding: 14px; margin-top: 8px; max-width: 100%; }
+        .pres-titulo { font-weight: bold; color: #2a6f97; font-size: 1.05rem; margin-bottom: 8px; }
+        .pres-reloj { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+        .pres-tiempo { font-size: 2rem; font-weight: bold; color: #2a6f97; font-variant-numeric: tabular-nums; }
+        .pres-nota { color: #b26a00; }
+        .pres-barra { height: 10px; background: #e6f2fb; border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
+        .pres-barra i { display: block; height: 100%; width: 4%; background: linear-gradient(90deg, #4aa3df, #7bc4f0); transition: width 1s linear; }
+        .pres-paso { padding: 3px 0; color: #888; font-size: 0.9rem; }
+        .pres-paso.activo { color: #2a6f97; font-weight: bold; }
+        .pres-paso.hecho { color: #2e8b57; }
+        .pres-msg { margin-top: 6px; color: #666; font-size: 0.85rem; }
+        .pres-resumen { margin-bottom: 8px; line-height: 1.5; }
+        .pres-detalle { margin-bottom: 10px; font-size: 0.88rem; }
+        .pres-detalle summary { cursor: pointer; color: #2a6f97; }
+        .pres-lista { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+        .pres-ayuda { background: #eef7fd; border-radius: 10px; padding: 8px 10px; font-size: 0.86rem; color: #355; margin: 8px 0; line-height: 1.45; }
+        .pres-slots { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+        .pres-slot { display: flex; align-items: center; gap: 10px; background: #f6fbff; border: 1px solid #dff0fb; border-radius: 12px; padding: 8px; }
+        .pres-slot.lleno { background: #effaf2; border-color: #b9e3c6; }
+        .pres-num { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #4aa3df; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+        .pres-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .pres-info b { overflow-wrap: anywhere; }
+        .pres-info small { color: #666; }
+        .pres-buscar { font-size: 0.82rem; color: #2a6f97; }
+        .pres-miniatura img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; display: block; }
+        .pres-boton { background: #4aa3df; color: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 0.88rem; flex: none; display: inline-block; }
+        .pres-boton.grande { padding: 10px 16px; }
+        .pres-contador { margin-top: 6px; font-size: 0.85rem; color: #555; }
+        .pres-fila { margin: 10px 0 4px; }
+        .pres-estilo { padding: 6px 8px; border-radius: 8px; border: 1px solid #bcd; font-family: inherit; }
+        .pres-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .pres-acciones button { border: none; border-radius: 10px; padding: 10px 16px; font-weight: bold; cursor: pointer; font-family: inherit; background: #2a6f97; color: #fff; }
+        .pres-acciones .pres-sin { background: #e3eef7; color: #2a6f97; }
+        .pres-acciones button:disabled { opacity: 0.6; cursor: wait; }
+        .pres-error { color: #b3261e; background: #fdecea; border-radius: 10px; padding: 8px 10px; margin-top: 8px; font-size: 0.9rem; }
+        .pres-descarga { display: inline-block; background: #2e8b57; color: #fff !important; text-decoration: none; padding: 12px 18px; border-radius: 12px; font-weight: bold; margin: 6px 0; }
         .main-chat, .mensaje { min-width: 0; }
         .mensaje .md-h1 { font-size: 1.25rem; }
         .mensaje .md-h3 { font-size: 0.95rem; margin-left: 10px; }
@@ -1098,6 +1134,7 @@ HTML = r"""
             chatDiv.scrollTop = chatDiv.scrollHeight;
             guardarChats();
             const envio = { id: currentChatId, chats: chats, hermana: currentSister };
+            if (esPedidoPresentacion(mensaje) && !tieneArchivos) { await presentacion(mensaje, idPensando, envio); return; }
             try {
                 const formData = new FormData();
                 formData.append('mensaje', mensaje);
@@ -1229,6 +1266,147 @@ HTML = r"""
             ed.querySelector('button').onclick=()=>{try{let nuevo=JSON.parse(JSON.stringify(cfg));if(type==='function'||type==='graph'||type==='equation'){nuevo.formula=ed.querySelector('.mv-formula').value;nuevo.xmin=Number(ed.querySelector('.mv-xmin').value);nuevo.xmax=Number(ed.querySelector('.mv-xmax').value);}else if(type==='venn'||type==='sets'){nuevo.sets=nuevo.sets||{};nuevo.sets.A=ed.querySelector('.mv-a').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.B=ed.querySelector('.mv-b').value.split(',').map(x=>x.trim()).filter(Boolean);nuevo.sets.intersection=nuevo.sets.A.filter(x=>nuevo.sets.B.includes(x));}else if(type==='geometry'){nuevo.data=nuevo.data||{};nuevo.data.shape=ed.querySelector('.mv-shape').value;nuevo.data.width=Number(ed.querySelector('.mv-width').value);nuevo.data.height=Number(ed.querySelector('.mv-height').value);nuevo.data.radius=Number(ed.querySelector('.mv-height').value);}else if(type==='points'){nuevo.data=nuevo.data||{};nuevo.data.points=(ed.querySelector('.mv-points').value.match(/\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?/g)||[]).map(v=>v.replace(/[()]/g,'').split(',').map(Number));}else if(type==='vectors'||type==='vector'){nuevo.data=nuevo.data||{};nuevo.data.vectors=(ed.querySelector('.mv-vectors').value.match(/\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?/g)||[]).map(v=>v.replace(/[()]/g,'').split(',').map(Number));}else{nuevo=JSON.parse(ed.querySelector('.mv-json').value);}renderMathVizCard(el,nuevo);}catch(e){alert('No se pudo actualizar. Revisa los valores introducidos.');}};el.appendChild(ed);
         }
         function renderizarMathVizPendientes(contenedor){contenedor.querySelectorAll('.mathviz-placeholder[data-mathviz]').forEach(el=>{try{const cfg=JSON.parse(el.getAttribute('data-mathviz'));el.className='mathviz-card';renderMathVizCard(el,cfg);}catch(e){el.innerHTML='<div style="padding:15px;color:#c62828">No se pudo mostrar la representación matemática.</div>';}});}
+        // ========== PRESENTACIONES POWERPOINT ==========
+        function esPedidoPresentacion(t) {
+            const s = t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+            if (/\b(que (es|son)|como se (hace|elabora)|tipos de|partes de)\b.*\b(presentacion|diapositiva)/.test(s)) return false;
+            return /\b(presentacion(es)?|diapositivas?|powerpoint|power point|pptx|slides?|laminas)\b/.test(s) &&
+                /\b(haz|hazme|crea|creame|genera|generame|prepara|preparame|elabora|armame|arma|necesito|quiero|puedes|me haces|disena)\b/.test(s);
+        }
+        function reducirImagen(file, max = 1800) {
+            return new Promise((ok, fallo) => {
+                const url = URL.createObjectURL(file), im = new Image();
+                im.onload = () => {
+                    const e = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+                    c.width = Math.round(im.width * e); c.height = Math.round(im.height * e);
+                    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    c.toBlob(b => b ? ok(b) : fallo(new Error('No pude leer la imagen.')), 'image/jpeg', 0.86);
+                };
+                im.onerror = () => { URL.revokeObjectURL(url); fallo(new Error('Ese archivo no es una imagen compatible (usa JPG, PNG o WEBP).')); };
+                im.src = url;
+            });
+        }
+        function guardarMensajeMiku(envio, html) {
+            const guardados = envio.hermana === currentSister ? chats : JSON.parse(localStorage.getItem('miku_chats_' + envio.hermana)) || {};
+            if (!guardados[envio.id]) return;
+            guardados[envio.id].push({ role: 'miku', html: html, hermana: envio.hermana });
+            localStorage.setItem('miku_chats_' + envio.hermana, JSON.stringify(guardados));
+            if (envio.hermana === currentSister) renderizarHistorial();
+        }
+        async function presentacionPost(url, cuerpo) {
+            const opciones = { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: cuerpo };
+            if (typeof cuerpo === 'string') opciones.headers['Content-Type'] = 'application/json';
+            const r = await fetch(url, opciones);
+            if (r.status === 429) return { error: 'Has pedido muchas presentaciones. Espera un rato. 💙' };
+            return await r.json();
+        }
+        async function presentacion(mensaje, idPensando, envio) {
+            const destino = document.getElementById(idPensando);
+            const nombre = escapeHtml(envio.hermana);
+            const chatDiv = document.getElementById('chat');
+            destino.innerHTML = `<b>${nombre}:</b> <div class="pres"></div>`;
+            const caja = destino.querySelector('.pres');
+            const fin = texto => { caja.innerHTML = `<div class="pres-error">${escapeHtml(texto)}</div>`; };
+            try {
+                const inicio = await presentacionPost('/presentacion/planear', JSON.stringify({ mensaje, hermana: envio.hermana }));
+                if (inicio.error) return fin(inicio.error);
+                await seguirPresentacion(inicio.id, caja, envio, chatDiv);
+            } catch (e) { console.error(e); fin('No pude conectar con el servidor. Inténtalo otra vez. 💙'); }
+        }
+        function pintarProgreso(caja, d, etiqueta) {
+            const pasos = d.pasos.map(p => `<div class="pres-paso ${p.estado}"><span>${p.estado === 'hecho' ? '✔' : p.estado === 'activo' ? '⏳' : '○'}</span> <b>${escapeHtml(p.hermana)}</b> · ${escapeHtml(p.nombre)}</div>`).join('');
+            caja.innerHTML = `<div class="pres-titulo">📊 ${etiqueta}</div><div class="pres-reloj"><span class="pres-tiempo">--:--</span><small class="pres-nota"></small></div><div class="pres-barra"><i></i></div>${pasos}<div class="pres-msg">${escapeHtml(d.mensaje || '')}</div>`;
+        }
+        function seguirPresentacion(id, caja, envio, chatDiv) {
+            return new Promise(resolve => {
+                let fin = 0, total = 0, ultimaEta = null, reloj = null;
+                const tic = () => {
+                    const t = caja.querySelector('.pres-tiempo'), b = caja.querySelector('.pres-barra i');
+                    if (!t) return;
+                    const falta = Math.max(0, Math.round((fin - Date.now()) / 1000));
+                    t.textContent = falta > 0 ? `${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}` : 'Terminando…';
+                    if (b && total) b.style.width = Math.min(96, Math.max(4, 100 * (1 - (fin - Date.now()) / 1000 / total))) + '%';
+                };
+                const sondear = async () => {
+                    let d;
+                    try { d = await (await fetch('/presentacion/estado/' + id)).json(); } catch (e) { return setTimeout(sondear, 3000); }
+                    if (d.estado === 'planeando' || d.estado === 'creando') {
+                        const nuevoFin = Date.now() + d.eta * 1000;
+                        const sube = ultimaEta !== null && nuevoFin > fin + 4000;
+                        fin = nuevoFin; total = Math.max(total, d.eta, 1);
+                        if (ultimaEta === null || caja.dataset.fase !== d.estado) { caja.dataset.fase = d.estado; total = Math.max(d.eta, 1); }
+                        pintarProgreso(caja, d, d.estado === 'planeando' ? 'Preparando tu presentación' : 'Creando tu PowerPoint');
+                        if (sube) caja.querySelector('.pres-nota').textContent = 'Necesito un poco más de tiempo para hacerlo bien.';
+                        ultimaEta = fin; clearInterval(reloj); reloj = setInterval(tic, 500); tic();
+                        chatDiv.scrollTop = chatDiv.scrollHeight;
+                        return setTimeout(sondear, 1500);
+                    }
+                    clearInterval(reloj);
+                    if (d.estado === 'esperando_imagenes') { pintarPlan(caja, id, d, envio, chatDiv, sondear); }
+                    else if (d.estado === 'listo') { pintarListo(caja, id, d, envio); resolve(); }
+                    else { caja.innerHTML = `<div class="pres-error">${escapeHtml(d.error || 'Algo salió mal.')}</div>`; resolve(); }
+                    chatDiv.scrollTop = chatDiv.scrollHeight;
+                };
+                sondear();
+            });
+        }
+        function pintarPlan(caja, id, d, envio, chatDiv, sondear) {
+            const p = d.plan, imgs = {};
+            const opciones = p.estilos.map(e => `<option value="${escapeHtml(e)}" ${e === p.estilo ? 'selected' : ''}>${escapeHtml(e)}${e === p.estilo ? ' (sugerido)' : ''}</option>`).join('');
+            const lista = p.diapositivas.map(s => `<span><b>${s.n}.</b> ${escapeHtml(s.titulo)}</span>`).join('');
+            const filas = p.imagenes.map(im => `<div class="pres-slot" data-id="${im.id}"><div class="pres-num">${im.id}</div><div class="pres-info"><b>${escapeHtml(im.nombre)}</b><small>${escapeHtml(im.descripcion)} · ${escapeHtml(im.orientacion)} · diapositiva ${im.diapositiva}</small><a class="pres-buscar" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(im.nombre)}">🔎 Buscar en Google</a></div><div class="pres-miniatura"></div><label class="pres-boton">Subir<input type="file" accept="image/*" hidden></label></div>`).join('');
+            caja.innerHTML = `<div class="pres-titulo">📊 «${escapeHtml(p.titulo)}»</div>
+                <div class="pres-resumen">Ya tengo el boceto: <b>${p.diapositivas.length} diapositivas</b>${p.imagenes.length ? ` y necesito <b>${p.imagenes.length} imagen${p.imagenes.length > 1 ? 'es' : ''}</b>` : ' (no necesita imágenes)'}.</div>
+                <details class="pres-detalle"><summary>Ver las diapositivas</summary><div class="pres-lista">${lista}</div></details>
+                ${p.imagenes.length ? `<div class="pres-ayuda">Busca estas imágenes en Google, descárgalas y súbelas aquí. Puedes subirlas una por una o todas juntas (se asignan en orden). Si te falta alguna, dejaré el espacio preparado.</div><div class="pres-slots">${filas}</div>
+                <label class="pres-boton grande">📁 Subir varias imágenes<input class="pres-varias" type="file" accept="image/*" multiple hidden></label><div class="pres-contador"></div>` : ''}
+                <div class="pres-fila"><label>🎨 Estilo <select class="pres-estilo">${opciones}</select></label></div>
+                <div class="pres-acciones"><button class="pres-crear">✨ Crear presentación</button>${p.imagenes.length ? '<button class="pres-sin">Crear sin imágenes</button>' : ''}</div><div class="pres-error" style="display:none"></div>`;
+            const aviso = caja.querySelector('.pres-error');
+            const contar = () => { const c = caja.querySelector('.pres-contador'); if (c) { const n = Object.keys(imgs).length; c.textContent = `Imágenes cargadas: ${n} de ${p.imagenes.length}` + (n < p.imagenes.length ? ' · las que falten quedarán como espacio vacío.' : ' · ¡completo! 🎉'); } };
+            const poner = async (id, archivo) => {
+                try {
+                    const b = await reducirImagen(archivo); imgs[id] = b;
+                    const fila = caja.querySelector(`.pres-slot[data-id="${id}"]`), m = fila.querySelector('.pres-miniatura');
+                    m.innerHTML = `<img src="${URL.createObjectURL(b)}" alt="">`; fila.classList.add('lleno'); aviso.style.display = 'none';
+                } catch (e) { aviso.textContent = e.message; aviso.style.display = 'block'; }
+                contar();
+            };
+            caja.querySelectorAll('.pres-slot input').forEach(inp => inp.onchange = () => { if (inp.files[0]) poner(inp.closest('.pres-slot').dataset.id, inp.files[0]); inp.value = ''; });
+            const varias = caja.querySelector('.pres-varias');
+            if (varias) varias.onchange = async () => {
+                const libres = p.imagenes.map(i => String(i.id)).filter(i => !imgs[i]);
+                const arch = [...varias.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+                for (let k = 0; k < Math.min(arch.length, libres.length); k++) await poner(libres[k], arch[k]);
+                if (arch.length > libres.length) { aviso.textContent = `Subiste ${arch.length} imágenes, pero solo hacen falta ${p.imagenes.length}. Usé las primeras.`; aviso.style.display = 'block'; }
+                varias.value = '';
+            };
+            contar();
+            const crear = async modo => {
+                caja.querySelectorAll('button').forEach(b => b.disabled = true);
+                const fd = new FormData();
+                fd.append('estilo', caja.querySelector('.pres-estilo').value); fd.append('modo', modo);
+                if (modo === 'con') Object.entries(imgs).forEach(([i, b]) => fd.append('img_' + i, b, 'imagen' + i + '.jpg'));
+                try {
+                    const r = await presentacionPost('/presentacion/crear/' + id, fd);
+                    if (r.error) { caja.innerHTML = `<div class="pres-error">${escapeHtml(r.error)}</div>`; return; }
+                    await seguirPresentacion(id, caja, envio, chatDiv);
+                } catch (e) { caja.innerHTML = '<div class="pres-error">No pude conectar con el servidor. 💙</div>'; }
+            };
+            caja.querySelector('.pres-crear').onclick = () => crear('con');
+            const sin = caja.querySelector('.pres-sin'); if (sin) sin.onclick = () => crear('sin');
+        }
+        function pintarListo(caja, id, d, envio) {
+            const r = d.revision, url = '/presentacion/descargar/' + id;
+            const notas = [`${d.total} diapositivas · estilo ${escapeHtml(d.estilo)}`, r.con_imagen ? `${r.con_imagen} con tus imágenes` : '', r.pendientes ? `${r.pendientes} espacio(s) de imagen pendientes` : '',
+                r.corregidas ? `${r.corregidas} diapositiva(s) ajustada(s) en la revisión` : 'Revisión: todo bien colocado ✔'].filter(Boolean).join(' · ');
+            caja.innerHTML = `<div class="pres-titulo">✅ ¡Tu presentación está lista!</div><div class="pres-resumen"><b>«${escapeHtml(d.titulo)}»</b><br>${notas}</div>
+                <a class="pres-descarga" href="${url}" download>⬇️ Descargar PowerPoint (.pptx)</a>
+                <div class="pres-ayuda">Se abre y se edita en PowerPoint, y cada diapositiva trae un guion para exponer en las notas. Descárgala ahora: el archivo se guarda en el servidor solo por 1 hora.</div>`;
+            guardarMensajeMiku(envio, `<div class="md-p">📊 Presentación <b>«${escapeHtml(d.titulo)}»</b> (${d.total} diapositivas). <a href="${url}" download>Descargar .pptx</a> (disponible 1 hora).</div>`);
+        }
+
         function procesarRespuestaConGraficos(texto) {
             const graficas=[],visuals=[],studies=[];
             const poner=(arr,html,prefix)=>{
@@ -2694,10 +2872,1217 @@ def responder():
             return jsonify({"respuesta": "Hicimos muchas consultas seguidas. Espera un minuto y vuelve a intentarlo. 💙"})
         return jsonify({"respuesta": "Hubo un pequeño problema de conexión. ¿Puedes intentar de nuevo? Estoy aquí. 💙"})
 
+# ==========================================
+# GENERADOR DE PRESENTACIONES (.pptx)
+# ==========================================
+import threading
+import uuid
+import math
+import collections
+from types import SimpleNamespace
+
+try:
+    from pptx import Presentation
+    from pptx.util import Inches, Pt, Emu
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
+    from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+    from pptx.enum.dml import MSO_LINE
+    from pptx.chart.data import CategoryChartData
+    from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 50_000_000
+    PPTX_OK = True
+except Exception:  # falta python-pptx o Pillow en requirements.txt
+    PPTX_OK = False
+
+ANCHO, ALTO = 13.333, 7.5
+MARGEN, ANCHO_UTIL = 0.9, 11.5
+PRES_TPM = 6800            # tokens por minuto que usamos de los ~8000 de Groq gratis
+MAX_DIAPOSITIVAS = 30
+
+# ---------- Estilos ----------
+TEMAS_PPT = {
+    "Académico": dict(fondo="FFFFFF", tarjeta="EEF1F6", texto="1E2430", suave="667085", oscuro="1F2A44", prim="1F3A68", acento="B8860B",
+                      pal=["1F3A68", "B8860B", "3B6EA5", "7A5C1E"], ft="Georgia", fc="Calibri", deco="banda"),
+    "Profesional": dict(fondo="FFFFFF", tarjeta="F1F4F9", texto="1B2433", suave="64748B", oscuro="10213F", prim="1D4ED8", acento="F59E0B",
+                        pal=["1D4ED8", "F59E0B", "0EA5E9", "10B981"], ft="Calibri", fc="Calibri", deco="barra"),
+    "Moderno": dict(fondo="F8F7FF", tarjeta="ECEBFF", texto="1E1B3A", suave="6B6A8A", oscuro="1E1B4B", prim="6D5EF5", acento="14C8B8",
+                    pal=["6D5EF5", "14C8B8", "FF6B9A", "FFB547"], ft="Trebuchet MS", fc="Trebuchet MS", deco="circulos"),
+    "Creativo": dict(fondo="FFF7ED", tarjeta="FFE8D1", texto="3B2149", suave="7A6585", oscuro="3B1D6B", prim="F43F5E", acento="FBBF24",
+                     pal=["F43F5E", "FBBF24", "8B5CF6", "22C55E"], ft="Trebuchet MS", fc="Calibri", deco="blobs"),
+    "Científico": dict(fondo="F3FAFA", tarjeta="DDF1F1", texto="0F2F36", suave="4F7078", oscuro="0B3C49", prim="0E7C86", acento="84CC16",
+                       pal=["0E7C86", "84CC16", "3B82F6", "F97316"], ft="Calibri", fc="Calibri", deco="puntos"),
+    "Minimalista": dict(fondo="FFFFFF", tarjeta="F4F4F5", texto="18181B", suave="71717A", oscuro="18181B", prim="18181B", acento="E4572E",
+                        pal=["18181B", "E4572E", "71717A", "A1A1AA"], ft="Arial", fc="Arial", deco="linea"),
+    "Universitario": dict(fondo="FBF8F1", tarjeta="F1E9D8", texto="2A1B1F", suave="7A6A62", oscuro="5B1221", prim="7B1E2B", acento="C9A227",
+                          pal=["7B1E2B", "C9A227", "2F5D50", "355C7D"], ft="Georgia", fc="Calibri", deco="marco"),
+    "Impactante": dict(fondo="0E0E14", tarjeta="1C1C27", texto="F5F5F7", suave="A3A3B3", oscuro="0E0E14", prim="FF3D3D", acento="FFD60A",
+                       pal=["FF3D3D", "FFD60A", "22D3EE", "A78BFA"], ft="Arial", fc="Arial", deco="diagonal"),
+}
+LAYOUTS_PPT = ["portada", "agenda", "seccion", "puntos_imagen", "tarjetas", "cifra", "comparacion", "linea_tiempo",
+               "proceso", "tabla", "grafico", "cita", "imagen_completa", "mapa", "cierre"]
+LAYOUTS_CON_IMAGEN = {"portada", "puntos_imagen", "imagen_completa"}
+INTERCAMBIABLES = ["puntos_imagen", "tarjetas", "proceso"]   # comparten el mismo contenido (items)
+
+# ---------- Utilidades de texto y color ----------
+def limpiar_xml(t):
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", str(t if t is not None else "")).strip()
+
+def corto(t, n):
+    t = limpiar_xml(t)
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
+
+def rgb(h):
+    return RGBColor.from_string(h)
+
+def contraste(h):
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return "111111" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "FFFFFF"
+
+def n_lineas(txt, ancho, size, factor=0.55):
+    cap = max(1, int(ancho / (size * factor / 72)))
+    return sum(max(1, math.ceil(len(p) * 1.06 / cap)) for p in str(txt).split("\n"))
+
+def ajustar(txt, ancho, alto, base, minimo=11, inter=1.22, factor=0.55, extra_par=0.0):
+    s = base
+    while s > minimo and (n_lineas(txt, ancho, s, factor) * s * inter / 72 + extra_par * s / 72 * str(txt).count("\n")) > alto:
+        s -= 1
+    return s
+
+def recortar_a(txt, ancho, alto, size, inter=1.22, factor=0.55):
+    """Si ni con la letra más pequeña cabe, corta el texto en una palabra completa."""
+    filas = max(1, int(alto * 72 / (size * inter)))
+    cap = max(1, int(ancho / (size * factor / 72)))
+    if n_lineas(txt, ancho, size, factor) <= filas:
+        return txt
+    return corto(txt, max(20, int(cap * filas * 0.9)))
+
+# ---------- Formas ----------
+def alfa(forma, pct):
+    sf = forma._element.spPr.find(qn("a:solidFill"))
+    if sf is not None and len(sf):
+        a = etree.SubElement(sf[0], qn("a:alpha"))
+        a.set("val", str(int(pct * 1000)))
+
+def caja(c, x, y, w, h, color, forma=MSO_SHAPE.RECTANGLE, nombre="deco", opacidad=None, borde=None, redondeo=None):
+    s = c.slide.shapes.add_shape(forma, Inches(x), Inches(y), Inches(w), Inches(h))
+    s.name = nombre
+    if color is None:
+        s.fill.background()
+    else:
+        s.fill.solid()
+        s.fill.fore_color.rgb = rgb(color)
+        if opacidad is not None:
+            alfa(s, opacidad)
+    if borde:
+        s.line.color.rgb = rgb(borde[0])
+        s.line.width = Pt(borde[1])
+        if len(borde) > 2:
+            s.line.dash_style = borde[2]
+    else:
+        s.line.fill.background()
+    s.shadow.inherit = False
+    if redondeo is not None and forma == MSO_SHAPE.ROUNDED_RECTANGLE:
+        s.adjustments[0] = redondeo
+    return s
+
+def texto(c, x, y, w, h, txt, base, color, negrita=False, fuente=None, alinea="izq", ancla="arriba", minimo=11,
+          cursiva=False, nombre="txt", forma=None, inter=1.0):
+    """Cuadro de texto que reduce la letra si hace falta para que nunca se salga."""
+    t = c.t
+    txt = limpiar_xml(txt)
+    fuente = fuente or t["fc"]
+    factor = 0.58 if negrita else 0.54
+    size = ajustar(txt, w - 0.2, h - 0.1, base, minimo, factor=factor)
+    txt = recortar_a(txt, w - 0.2, h - 0.1, size, factor=factor)
+    if forma is None:
+        forma = c.slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        forma.name = nombre
+    tf = forma.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Inches(0.08)
+    tf.margin_top = tf.margin_bottom = Inches(0.04)
+    tf.vertical_anchor = {"arriba": MSO_ANCHOR.TOP, "medio": MSO_ANCHOR.MIDDLE, "abajo": MSO_ANCHOR.BOTTOM}[ancla]
+    for i, linea in enumerate(txt.split("\n")):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = {"izq": PP_ALIGN.LEFT, "centro": PP_ALIGN.CENTER, "der": PP_ALIGN.RIGHT}[alinea]
+        p.line_spacing = inter if inter != 1.0 else 1.0
+        r = p.add_run()
+        r.text = linea
+        r.font.size = Pt(size)
+        r.font.bold = negrita
+        r.font.italic = cursiva
+        r.font.name = fuente
+        r.font.color.rgb = rgb(color)
+    return forma
+
+def lista(c, items, x, y, w, h, base=20, color=None, minimo=12, marcador=None):
+    """Lista con viñetas: cada elemento puede ser texto o {titulo, texto}."""
+    t = c.t
+    color = color or t["texto"]
+    marcador = marcador or t["acento"]
+    partes = []
+    for it in items:
+        if isinstance(it, dict):
+            partes.append((limpiar_xml(it.get("titulo", "")), limpiar_xml(it.get("texto", ""))))
+        else:
+            partes.append(("", limpiar_xml(it)))
+    plano = "\n".join((a + ": " if a and b else a) + b for a, b in partes)
+    size = ajustar(plano, w - 0.5, h - 0.15, base, minimo, extra_par=0.55)
+    caja_t = c.slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    caja_t.name = "txt-lista"
+    tf = caja_t.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Inches(0.08)
+    for i, (a, b) in enumerate(partes):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.space_after = Pt(size * 0.55)
+        r0 = p.add_run()
+        r0.text = "●  "
+        r0.font.size = Pt(max(8, size * 0.6))
+        r0.font.color.rgb = rgb(marcador)
+        r0.font.name = t["fc"]
+        if a:
+            r1 = p.add_run()
+            r1.text = a + (": " if b else "")
+            r1.font.bold = True
+            r1.font.size = Pt(size)
+            r1.font.color.rgb = rgb(t["prim"] if color == t["texto"] and t["prim"] != t["fondo"] and contraste(t["prim"]) == "FFFFFF" and t["fondo"] != "0E0E14" else color)
+            r1.font.name = t["fc"]
+        if b:
+            r2 = p.add_run()
+            r2.text = b
+            r2.font.size = Pt(size)
+            r2.font.color.rgb = rgb(color)
+            r2.font.name = t["fc"]
+    return caja_t
+
+def poner_imagen(c, datos, x, y, w, h, redondo=False, fy=0.38):
+    """Inserta la imagen recortada para llenar el espacio (el original queda dentro del archivo)."""
+    im = Image.open(BytesIO(datos))
+    iw, ih = im.size
+    pic = c.slide.shapes.add_picture(BytesIO(datos), Inches(x), Inches(y), Inches(w), Inches(h))
+    pic.name = "img"
+    caja_r, img_r = w / h, iw / ih
+    if img_r > caja_r:
+        sobra = 1 - caja_r / img_r
+        pic.crop_left, pic.crop_right = sobra * 0.5, sobra * 0.5
+    else:
+        sobra = 1 - img_r / caja_r
+        pic.crop_top, pic.crop_bottom = sobra * fy, sobra * (1 - fy)
+    if redondo:
+        pic.auto_shape_type = MSO_SHAPE.ROUNDED_RECTANGLE
+    return pic
+
+def hueco_imagen(c, iid, x, y, w, h, clave=""):
+    """Imagen del usuario; si falta deja el espacio preparado; en modo 'sin imágenes' pone un panel decorativo."""
+    t = c.t
+    redondo = t["deco"] in ("circulos", "blobs", "puntos", "banda")
+    if iid in c.imgs:
+        poner_imagen(c, c.imgs[iid], x, y, w, h, redondo)
+        return "img"
+    if iid is not None and c.modo == "con":
+        nombre = c.nombres.get(iid, "")
+        caja(c, x, y, w, h, t["tarjeta"], nombre="deco-pendiente", borde=(t["suave"], 1.5, MSO_LINE.DASH))
+        texto(c, x + 0.2, y + h / 2 - 0.9, w - 0.4, 1.8, f"Imagen pendiente\n{nombre}", 16, t["suave"], alinea="centro", ancla="medio", nombre="txt-pendiente")
+        return "pendiente"
+    panel = caja(c, x, y, w, h, t["prim"], MSO_SHAPE.ROUNDED_RECTANGLE if redondo else MSO_SHAPE.RECTANGLE, redondeo=0.05)
+    caja(c, x + w * 0.45, y - h * 0.1, w * 0.7, w * 0.7, t["acento"], MSO_SHAPE.OVAL, opacidad=35)
+    caja(c, x - w * 0.2, y + h * 0.6, w * 0.6, w * 0.6, "FFFFFF", MSO_SHAPE.OVAL, opacidad=12)
+    c.recortes.append((x, y, w, h))
+    if clave:
+        texto(c, x + 0.3, y + h / 2 - 0.8, w - 0.6, 1.6, corto(clave, 28), 30, contraste(t["prim"]), True, t["ft"], "centro", "medio", nombre="txt-clave")
+    return "panel"
+
+# ---------- Fondo y decoración ----------
+def fondo(c, color):
+    c.slide.background.fill.solid()
+    c.slide.background.fill.fore_color.rgb = rgb(color)
+
+def decorar(c, hero):
+    t, d = c.t, c.t["deco"]
+    p, a = t["prim"], t["acento"]
+    if d == "banda":
+        caja(c, 0, 0, ANCHO, 0.18, p)
+        caja(c, 0, 0.18, 1.6, 0.07, a)
+        if hero:
+            caja(c, 9.6, 3.8, 6, 6, p, MSO_SHAPE.OVAL, opacidad=45)
+    elif d == "barra":
+        caja(c, 0, 0, 0.28, ALTO, p)
+        caja(c, 0.28, 0, 0.07, ALTO, a)
+        if hero:
+            caja(c, 10.4, 0, 3, ALTO, p, opacidad=55)
+    elif d == "circulos":
+        caja(c, 10.6, -1.6, 4, 4, p, MSO_SHAPE.OVAL, opacidad=14 if not hero else 55)
+        caja(c, 11.9, 0.9, 1.5, 1.5, a, MSO_SHAPE.OVAL, opacidad=30 if not hero else 80)
+        if hero:
+            caja(c, -1.2, 5.2, 4, 4, a, MSO_SHAPE.OVAL, opacidad=35)
+    elif d == "blobs":
+        caja(c, -1.0, 5.6, 3.6, 3.0, p, MSO_SHAPE.OVAL, opacidad=22 if not hero else 70)
+        caja(c, 11.4, -1.0, 3.2, 2.6, a, MSO_SHAPE.OVAL, opacidad=40)
+        caja(c, 12.2, 6.2, 1.8, 1.8, "8B5CF6", MSO_SHAPE.OVAL, opacidad=25)
+    elif d == "puntos":
+        for i in range(6):
+            for j in range(4 if not hero else 7):
+                caja(c, 11.0 + i * 0.32, 0.35 + j * 0.32, 0.12, 0.12, a if (i + j) % 3 else p, MSO_SHAPE.OVAL, opacidad=60 if not hero else 85)
+        caja(c, 0, 7.3, ANCHO, 0.2, p)
+    elif d == "linea":
+        caja(c, MARGEN, 0.42, 0.9, 0.06, a)
+        if hero:
+            caja(c, MARGEN, 6.6, 2.4, 0.06, a)
+    elif d == "marco":
+        caja(c, 0.3, 0.3, ANCHO - 0.6, ALTO - 0.6, None, borde=(a, 2.0))
+        caja(c, 0.42, 0.42, ANCHO - 0.84, ALTO - 0.84, None, borde=(a if hero else p, 0.75))
+    elif d == "diagonal":
+        s = caja(c, 11.3, 0, 3.0, 1.2, a, MSO_SHAPE.PARALLELOGRAM, opacidad=90 if not hero else 25)
+        caja(c, 0, 7.2, 5.5, 0.3, p, MSO_SHAPE.PARALLELOGRAM)
+        if hero:
+            caja(c, 8.5, -0.2, 6.5, 8.0, p, MSO_SHAPE.PARALLELOGRAM, opacidad=40)
+
+def nueva(c, hero=False, titulo=None, pie=True):
+    c.slide = c.prs.slides.add_slide(c.prs.slide_layouts[6])
+    c.recortes = []
+    t = c.t
+    fondo(c, t["oscuro"] if hero else t["fondo"])
+    c.hero = hero
+    decorar(c, hero)
+    if titulo and not hero:
+        texto(c, MARGEN, 0.5, ANCHO_UTIL, 1.05, titulo, 32, t["texto"], True, t["ft"], ancla="medio", minimo=20, nombre="txt-titulo")
+        caja(c, MARGEN + 0.08, 1.58, 0.9, 0.07, t["acento"])
+    if pie and not hero:
+        texto(c, MARGEN, 7.02, 7.0, 0.3, c.titulo_pres, 10, t["suave"], nombre="txt-pie", minimo=8)
+        texto(c, 11.4, 7.02, 1.0, 0.3, f"{c.n}", 10, t["suave"], alinea="der", nombre="txt-num", minimo=8)
+
+def sobre_oscuro(c):
+    return "FFFFFF"
+
+# ---------- Diseños ----------
+def d_portada(c, d):
+    t = c.t
+    nueva(c, True)
+    iid = d.get("imagen")
+    con_img = iid is not None and (iid in c.imgs or c.modo == "con")
+    ancho_t = 6.9 if con_img else 10.8
+    if con_img:
+        hueco_imagen(c, iid, 8.3, 0, ANCHO - 8.3, ALTO)
+    caja(c, MARGEN + 0.08, 2.0, 1.2, 0.1, t["acento"])
+    texto(c, MARGEN, 2.25, ancho_t, 2.3, d["titulo"], 52, "FFFFFF", True, t["ft"], ancla="medio", minimo=28, nombre="txt-titulo")
+    if d.get("subtitulo"):
+        texto(c, MARGEN, 4.7, ancho_t, 1.2, d["subtitulo"], 22, "DDE1E8", nombre="txt-sub", minimo=14)
+    texto(c, MARGEN, 6.7, 6, 0.4, "Creado con Quintillizas AI", 11, "C7CCD6", nombre="txt-firma", minimo=9)
+
+def d_agenda(c, d):
+    t = c.t
+    nueva(c, False, pie=False)
+    caja(c, 0, 0, 4.6, ALTO, t["oscuro"])
+    caja(c, 0.9, 3.3, 1.0, 0.08, t["acento"])
+    texto(c, 0.7, 2.2, 3.6, 1.0, d["titulo"], 42, "FFFFFF", True, t["ft"], ancla="abajo", minimo=26, nombre="txt-titulo")
+    items = d["items"][:7]
+    paso = min(0.85, 5.6 / max(1, len(items)))
+    for i, it in enumerate(items):
+        y = 0.95 + i * paso
+        caja(c, 5.4, y + 0.04, 0.55, 0.55, t["pal"][i % 4], MSO_SHAPE.OVAL)
+        texto(c, 5.4, y + 0.04, 0.55, 0.55, f"{i + 1}", 18, contraste(t["pal"][i % 4]), True, alinea="centro", ancla="medio", nombre="txt-n")
+        texto(c, 6.2, y, 6.4, paso * 0.9, it.get("titulo") or it.get("texto", ""), 22, t["texto"], i == 0 and False, ancla="medio", minimo=13, nombre="txt-item")
+
+def d_seccion(c, d):
+    t = c.t
+    nueva(c, True)
+    c.sec += 1
+    texto(c, MARGEN, 1.4, 4.6, 3.4, f"{c.sec:02d}", 150, t["acento"], True, t["ft"], ancla="medio", nombre="txt-num", minimo=80)
+    caja(c, 5.5, 2.5, 0.08, 2.6, t["acento"])
+    texto(c, 5.8, 2.4, 6.7, 1.9, d["titulo"], 44, "FFFFFF", True, t["ft"], ancla="medio", minimo=26, nombre="txt-titulo")
+    if d.get("subtitulo"):
+        texto(c, 5.8, 4.35, 6.7, 1.0, d["subtitulo"], 20, "D5D9E2", nombre="txt-sub", minimo=13)
+
+def d_puntos_imagen(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    iid = d.get("imagen")
+    items = d["items"][:5]
+    ratio = c.proporcion.get(iid)
+    if ratio and ratio > 2.0:      # imagen muy ancha: franja arriba y texto abajo
+        hueco_imagen(c, iid, MARGEN, 1.85, ANCHO_UTIL, 2.35)
+        lista(c, items, MARGEN, 4.4, ANCHO_UTIL, 2.45, 18)
+        return
+    vertical = ratio is not None and ratio < 0.85
+    ancho_img = 3.9 if vertical else 4.9
+    x_img = MARGEN + ANCHO_UTIL - ancho_img
+    lista(c, items, MARGEN, 1.9, x_img - MARGEN - 0.4, 4.8, 24)
+    hueco_imagen(c, iid, x_img, 1.85, ancho_img, 4.9, clave=d["titulo"])
+
+def d_tarjetas(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    items = d["items"][:6]
+    n = len(items)
+    cols = {1: 1, 2: 2, 3: 3, 4: 2, 5: 3, 6: 3}[n]
+    filas = math.ceil(n / cols)
+    sep = 0.3
+    w = (ANCHO_UTIL - sep * (cols - 1)) / cols
+    h = (4.95 - sep * (filas - 1)) / filas
+    for i, it in enumerate(items):
+        x = MARGEN + (i % cols) * (w + sep)
+        y = 1.85 + (i // cols) * (h + sep)
+        col = t["pal"][i % 4]
+        caja(c, x, y, w, h, t["tarjeta"], MSO_SHAPE.ROUNDED_RECTANGLE, redondeo=0.06)
+        caja(c, x, y + 0.25, 0.09, 0.8, col)
+        caja(c, x + 0.3, y + 0.25, 0.6, 0.6, col, MSO_SHAPE.OVAL)
+        texto(c, x + 0.3, y + 0.25, 0.6, 0.6, f"{i + 1}", 20, contraste(col), True, alinea="centro", ancla="medio", nombre="txt-n")
+        if filas == 1:
+            texto(c, x + 0.25, y + 1.05, w - 0.5, 0.95, it.get("titulo", ""), 22, t["texto"], True, t["ft"], minimo=14, nombre="txt-h")
+            texto(c, x + 0.25, y + 2.0, w - 0.5, h - 2.2, it.get("texto", ""), 18, t["texto"], minimo=12, nombre="txt-t")
+        else:
+            texto(c, x + 1.05, y + 0.2, w - 1.3, 0.7, it.get("titulo", ""), 22, t["texto"], True, t["ft"], ancla="medio", minimo=13, nombre="txt-h")
+            texto(c, x + 0.3, y + 1.0, w - 0.6, h - 1.15, it.get("texto", ""), 19, t["texto"], minimo=11, nombre="txt-t")
+
+def d_cifra(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    caja(c, MARGEN, 1.9, 4.6, 4.8, t["prim"], MSO_SHAPE.ROUNDED_RECTANGLE, redondeo=0.05)
+    caja(c, MARGEN + 2.35, 1.9, 2.25, 2.25, t["acento"], MSO_SHAPE.OVAL, opacidad=30)
+    col = contraste(t["prim"])
+    texto(c, MARGEN + 0.2, 2.4, 4.2, 2.2, d.get("valor", ""), 80, col, True, t["ft"], "centro", "medio", minimo=30, nombre="txt-valor")
+    texto(c, MARGEN + 0.3, 4.7, 4.0, 1.7, d.get("etiqueta", ""), 20, col, alinea="centro", minimo=12, nombre="txt-etiqueta")
+    lista(c, d["items"][:4], 6.1, 1.95, 6.3, 4.7, 24)
+
+def d_comparacion(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    w = 5.45
+    for k, lado in enumerate((d["izq"], d["der"])):
+        x = MARGEN if k == 0 else MARGEN + ANCHO_UTIL - w
+        col = t["pal"][k]
+        caja(c, x, 1.9, w, 0.85, col, MSO_SHAPE.ROUNDED_RECTANGLE, redondeo=0.2)
+        texto(c, x + 0.2, 1.9, w - 0.4, 0.85, lado["titulo"], 24, contraste(col), True, t["ft"], "centro", "medio", minimo=14, nombre="txt-h")
+        caja(c, x, 2.95, w, 3.75, t["tarjeta"], MSO_SHAPE.ROUNDED_RECTANGLE, redondeo=0.04)
+        lista(c, lado["items"][:5], x + 0.2, 3.1, w - 0.4, 3.5, 22, marcador=col)
+    caja(c, ANCHO / 2 - 0.4, 2.0, 0.8, 0.8, t["texto"], MSO_SHAPE.OVAL)
+    texto(c, ANCHO / 2 - 0.4, 2.0, 0.8, 0.8, "VS", 16, t["fondo"], True, alinea="centro", ancla="medio", nombre="txt-vs")
+
+def d_linea_tiempo(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    items = d["items"][:6]
+    n = len(items)
+    paso_x = ANCHO_UTIL / n
+    yl = 4.3
+    caja(c, MARGEN, yl - 0.03, ANCHO_UTIL, 0.06, t["suave"])
+    w = min(3.5, paso_x * 1.9)
+    for i, it in enumerate(items):
+        cx = MARGEN + paso_x * (i + 0.5)
+        col = t["pal"][i % 4]
+        col_texto = col if (contraste(col) == "FFFFFF" or t["fondo"] == "0E0E14") else t["prim"]
+        arriba = i % 2 == 0
+        caja(c, cx - 0.2, yl - 0.2, 0.4, 0.4, col, MSO_SHAPE.OVAL, borde=(t["fondo"], 3))
+        caja(c, cx - 0.015, yl - 0.7 if arriba else yl + 0.2, 0.03, 0.5, col)
+        x = min(max(cx - w / 2, MARGEN), MARGEN + ANCHO_UTIL - w)
+        y0 = 1.85 if arriba else 5.0
+        texto(c, x, y0, w, 0.42, it.get("fecha") or str(i + 1), 20, col_texto, True, t["ft"], "centro", "arriba", minimo=12, nombre="txt-fecha")
+        texto(c, x, y0 + 0.42, w, 0.7, it.get("titulo", ""), 17, t["texto"], True, alinea="centro", minimo=12, nombre="txt-h")
+        if it.get("texto"):
+            texto(c, x, y0 + 1.12, w, 0.65, it["texto"], 14, t["suave"], alinea="centro", minimo=10, nombre="txt-t")
+
+def d_proceso(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    items = d["items"][:5]
+    n = len(items)
+    paso = ANCHO_UTIL / n
+    for i, it in enumerate(items):
+        x = MARGEN + i * paso
+        col = t["pal"][i % 4]
+        forma = MSO_SHAPE.PENTAGON if i == 0 else MSO_SHAPE.CHEVRON
+        caja(c, x, 2.0, paso + (0.12 if i < n - 1 else 0), 1.1, col, forma)
+        texto(c, x + (0.35 if i else 0.15), 2.0, paso - 0.7, 1.1, f"{i + 1}", 34, contraste(col), True, t["ft"], "centro", "medio", nombre="txt-n")
+        texto(c, x + 0.05, 3.35, paso - 0.2, 0.85, it.get("titulo", ""), 22, t["texto"], True, t["ft"], minimo=12, nombre="txt-h")
+        texto(c, x + 0.05, 4.2, paso - 0.2, 2.5, it.get("texto", ""), 20, t["texto"], minimo=11, nombre="txt-t")
+
+def d_tabla(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    cols = [limpiar_xml(x) for x in d["columnas"][:5]]
+    filas = [[limpiar_xml(x) for x in f[:len(cols)]] for f in d["filas"][:6]]
+    alto = min(4.8, 0.7 + 0.72 * len(filas))
+    gt = c.slide.shapes.add_table(len(filas) + 1, len(cols), Inches(MARGEN), Inches(1.9), Inches(ANCHO_UTIL), Inches(alto))
+    gt.name = "tabla"
+    tb = gt.table
+    tam = 18 if len(cols) <= 3 and len(filas) <= 4 else 14 if len(filas) <= 5 else 12
+    for j in range(len(cols)):
+        tb.columns[j].width = Inches(ANCHO_UTIL / len(cols))
+    for i in range(len(filas) + 1):
+        for j in range(len(cols)):
+            celda = tb.cell(i, j)
+            celda.fill.solid()
+            if i == 0:
+                celda.fill.fore_color.rgb = rgb(t["prim"])
+            else:
+                celda.fill.fore_color.rgb = rgb(t["tarjeta"] if i % 2 else t["fondo"])
+            celda.margin_left = celda.margin_right = Inches(0.12)
+            celda.vertical_anchor = MSO_ANCHOR.MIDDLE
+            tf = celda.text_frame
+            tf.word_wrap = True
+            r = tf.paragraphs[0].add_run()
+            r.text = corto(cols[j] if i == 0 else (filas[i - 1][j] if j < len(filas[i - 1]) else ""), 70)
+            r.font.size = Pt(tam)
+            r.font.bold = (i == 0) or j == 0
+            r.font.name = t["fc"]
+            r.font.color.rgb = rgb(contraste(t["prim"]) if i == 0 else t["texto"])
+    if d.get("nota"):
+        texto(c, MARGEN, 1.9 + alto + 0.15, ANCHO_UTIL, 0.5, d["nota"], 14, t["suave"], cursiva=True, nombre="txt-nota", minimo=10)
+
+def d_grafico(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    tipo = d.get("tipo", "bar")
+    cd = CategoryChartData()
+    cd.categories = [corto(x, 22) for x in d["categorias"][:8]]
+    for s in d["series"][:3]:
+        cd.add_series(corto(s["nombre"], 28), [float(v) for v in s["valores"][:8]])
+    xt = {"pie": XL_CHART_TYPE.PIE, "line": XL_CHART_TYPE.LINE_MARKERS}.get(tipo, XL_CHART_TYPE.COLUMN_CLUSTERED)
+    gf = c.slide.shapes.add_chart(xt, Inches(MARGEN), Inches(1.85), Inches(7.5), Inches(4.95), cd)
+    gf.name = "grafico"
+    ch = gf.chart
+    ch.font.size = Pt(13)
+    ch.font.name = t["fc"]
+    ch.font.color.rgb = rgb(t["texto"])
+    ch.has_title = False
+    multi = len(d["series"]) > 1 or tipo == "pie"
+    ch.has_legend = multi
+    if multi:
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+        ch.legend.include_in_layout = False
+    plot = ch.plots[0]
+    plot.has_data_labels = True
+    plot.data_labels.font.size = Pt(12)
+    plot.data_labels.font.color.rgb = rgb(t["texto"] if tipo != "pie" else "FFFFFF")
+    if tipo == "pie":
+        plot.data_labels.show_percentage = True
+        plot.data_labels.show_value = False
+        for i in range(len(d["categorias"][:8])):
+            pt = plot.series[0].points[i]
+            pt.format.fill.solid()
+            pt.format.fill.fore_color.rgb = rgb(t["pal"][i % 4] if i < 4 else t["pal"][(i + 1) % 4])
+    else:
+        for i, s in enumerate(plot.series):
+            if tipo == "line":
+                s.format.line.color.rgb = rgb(t["pal"][i % 4])
+                s.format.line.width = Pt(3)
+                s.smooth = False
+            else:
+                s.format.fill.solid()
+                s.format.fill.fore_color.rgb = rgb(t["pal"][i % 4])
+        ch.value_axis.has_major_gridlines = True
+        ch.value_axis.major_gridlines.format.line.color.rgb = rgb(t["tarjeta"] if t["fondo"] != "0E0E14" else "333344")
+        ch.value_axis.format.line.fill.background()
+    xs = MARGEN + 7.8
+    caja(c, xs, 1.95, ANCHO_UTIL - 7.8, 4.75, t["tarjeta"], MSO_SHAPE.ROUNDED_RECTANGLE, redondeo=0.05)
+    texto(c, xs + 0.2, 2.05, ANCHO_UTIL - 8.2, 0.6, "Lo importante", 20, t["prim"] if t["fondo"] != "0E0E14" else t["acento"], True, t["ft"], minimo=14, nombre="txt-h")
+    lista(c, d["items"][:3], xs + 0.15, 2.7, ANCHO_UTIL - 8.1, 3.9, 17)
+    if d.get("unidad"):
+        texto(c, MARGEN, 6.72, 7.5, 0.3, d["unidad"], 11, t["suave"], cursiva=True, nombre="txt-unidad", minimo=8)
+
+def d_cita(c, d):
+    t = c.t
+    nueva(c, True)
+    texto(c, MARGEN, 0.5, 2.0, 1.8, "“", 140, t["acento"], True, "Georgia", nombre="txt-comillas", minimo=60)
+    texto(c, 1.7, 2.35, 10.0, 2.9, d["texto"], 36, "FFFFFF", False, t["ft"], ancla="medio", minimo=20, cursiva=True, nombre="txt-cita")
+    caja(c, 1.78, 5.4, 0.9, 0.07, t["acento"])
+    if d.get("autor"):
+        texto(c, 1.7, 5.55, 10.0, 0.7, d["autor"], 20, t["acento"], True, nombre="txt-autor", minimo=12)
+
+def d_imagen_completa(c, d):
+    t = c.t
+    iid = d.get("imagen")
+    if iid in c.imgs:
+        nueva(c, False, pie=False)
+        poner_imagen(c, c.imgs[iid], 0, 0, ANCHO, ALTO).name = "deco-foto"
+        caja(c, 0, 4.4, ANCHO, 3.1, "000000", opacidad=62, nombre="deco-vel")
+        caja(c, MARGEN + 0.08, 4.75, 1.0, 0.08, t["acento"])
+        texto(c, MARGEN, 4.9, ANCHO_UTIL, 1.1, d["titulo"], 38, "FFFFFF", True, t["ft"], ancla="medio", minimo=22, nombre="txt-titulo")
+        sub = d.get("subtitulo") or (d["items"][0].get("texto", "") if d["items"] else "")
+        if sub:
+            texto(c, MARGEN, 6.0, ANCHO_UTIL, 1.0, sub, 20, "EEF0F4", minimo=13, nombre="txt-sub")
+    else:
+        nueva(c, True)
+        if iid is not None and c.modo == "con":
+            hueco_imagen(c, iid, 7.6, 1.3, 4.9, 4.9)
+            ancho = 6.2
+        else:
+            ancho = ANCHO_UTIL
+        caja(c, MARGEN + 0.08, 2.35, 1.0, 0.08, t["acento"])
+        texto(c, MARGEN, 2.55, ancho, 1.9, d["titulo"], 44, "FFFFFF", True, t["ft"], ancla="medio", minimo=24, nombre="txt-titulo")
+        sub = d.get("subtitulo") or (d["items"][0].get("texto", "") if d["items"] else "")
+        if sub:
+            texto(c, MARGEN, 4.55, ancho, 1.6, sub, 20, "D5D9E2", minimo=13, nombre="txt-sub")
+
+def d_mapa(c, d):
+    t = c.t
+    nueva(c, False, d["titulo"])
+    ramas = d["items"][:6]
+    n = len(ramas)
+    cx, cy = ANCHO / 2, 4.3
+    a, b = 4.3, 1.9 if n > 2 else 1.0
+    w_n, h_n = 3.0, 1.4
+    centro = d.get("centro") or d["titulo"]
+    pos = []
+    for i in range(n):
+        ang = math.radians(-90 + 360 * i / n) if n != 2 else math.radians(180 * i)
+        pos.append((cx + a * math.cos(ang), cy + b * math.sin(ang)))
+    for (px, py) in pos:
+        ln = c.slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(cx), Inches(cy), Inches(px), Inches(py))
+        ln.name = "deco-linea"
+        ln.line.color.rgb = rgb(t["suave"])
+        ln.line.width = Pt(2.25)
+    caja(c, cx - 1.6, cy - 0.65, 3.2, 1.3, t["oscuro"] if t["fondo"] != "0E0E14" else t["prim"], MSO_SHAPE.ROUNDED_RECTANGLE, nombre="centro", redondeo=0.3)
+    col_c = contraste(t["oscuro"] if t["fondo"] != "0E0E14" else t["prim"])
+    texto(c, cx - 1.5, cy - 0.6, 3.0, 1.2, centro, 20, col_c, True, t["ft"], "centro", "medio", minimo=12, nombre="txt-centro")
+    for i, ((px, py), it) in enumerate(zip(pos, ramas)):
+        col = t["pal"][i % 4]
+        nodo = caja(c, px - w_n / 2, py - h_n / 2, w_n, h_n, col, MSO_SHAPE.ROUNDED_RECTANGLE, nombre="nodo", redondeo=0.2)
+        hijos = it.get("hijos") or ([it["texto"]] if it.get("texto") else [])
+        tt = corto(it.get("titulo", ""), 40)
+        texto(c, px - w_n / 2 + 0.1, py - h_n / 2 + 0.05, w_n - 0.2, 0.55 if hijos else h_n - 0.1, tt, 19, contraste(col), True, t["ft"], "centro", "medio", minimo=11, nombre="txt-rama")
+        if hijos:
+            texto(c, px - w_n / 2 + 0.1, py - h_n / 2 + 0.6, w_n - 0.2, h_n - 0.7, "\n".join(corto(h, 38) for h in hijos[:2]), 14, contraste(col), alinea="centro", minimo=9, nombre="txt-hijos")
+
+def d_cierre(c, d):
+    t = c.t
+    nueva(c, True)
+    texto(c, MARGEN, 0.7, ANCHO_UTIL, 1.1, d["titulo"], 42, "FFFFFF", True, t["ft"], ancla="medio", minimo=24, nombre="txt-titulo")
+    caja(c, MARGEN + 0.08, 1.85, 1.2, 0.08, t["acento"])
+    items = d["items"][:4]
+    n = max(1, len(items))
+    sep = 0.3
+    w = (ANCHO_UTIL - sep * (n - 1)) / n
+    for i, it in enumerate(items):
+        x = MARGEN + i * (w + sep)
+        caja(c, x, 2.3, w, 3.6, "FFFFFF", MSO_SHAPE.ROUNDED_RECTANGLE, opacidad=11, redondeo=0.06)
+        texto(c, x + 0.2, 2.4, 1.0, 0.9, f"{i + 1}", 40, t["acento"], True, t["ft"], nombre="txt-n", minimo=20)
+        txt = it.get("titulo", "")
+        if it.get("texto"):
+            txt = (txt + "\n" if txt else "") + it["texto"]
+        texto(c, x + 0.2, 3.3, w - 0.4, 2.5, txt, 24, "FFFFFF", minimo=12, nombre="txt-t")
+    if d.get("fuentes"):
+        texto(c, MARGEN, 6.3, ANCHO_UTIL, 0.8, "Fuentes: " + d["fuentes"], 11, "C7CCD6", nombre="txt-fuentes", minimo=8)
+
+DISENOS = {"portada": d_portada, "agenda": d_agenda, "seccion": d_seccion, "puntos_imagen": d_puntos_imagen, "tarjetas": d_tarjetas,
+           "cifra": d_cifra, "comparacion": d_comparacion, "linea_tiempo": d_linea_tiempo, "proceso": d_proceso, "tabla": d_tabla,
+           "grafico": d_grafico, "cita": d_cita, "imagen_completa": d_imagen_completa, "mapa": d_mapa, "cierre": d_cierre}
+
+# ---------- Normalización del contenido que escribe la IA ----------
+def lista_items(v, maximo=6, largo_t=60, largo_x=170):
+    out = []
+    for it in (v if isinstance(v, list) else []):
+        if isinstance(it, dict):
+            e = {"titulo": corto(it.get("titulo") or it.get("nombre") or "", largo_t), "texto": corto(it.get("texto") or it.get("descripcion") or "", largo_x)}
+            if it.get("fecha"):
+                e["fecha"] = corto(it["fecha"], 24)
+            if isinstance(it.get("hijos"), list):
+                e["hijos"] = [corto(h, 40) for h in it["hijos"] if h][:2]
+        else:
+            e = {"titulo": "", "texto": corto(it, largo_x)}
+        if e["titulo"] or e["texto"]:
+            out.append(e)
+    return out[:maximo]
+
+def numero_de(v):
+    try:
+        return float(str(v).replace(",", ".").replace("%", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+def normalizar_diapositiva(raw, base):
+    """Une lo planeado con lo escrito y se asegura de que el contenido sirva para el diseño."""
+    d = {"layout": base.get("layout", "puntos_imagen"), "titulo": corto(raw.get("titulo") or base.get("titulo") or "", 80),
+         "imagen": base.get("imagen"), "notas": corto(raw.get("notas", ""), 420), "subtitulo": corto(raw.get("subtitulo", ""), 140),
+         "items": lista_items(raw.get("items")), "valor": corto(raw.get("valor", ""), 9), "etiqueta": corto(raw.get("etiqueta", ""), 110),
+         "texto": corto(raw.get("texto", ""), 260), "autor": corto(raw.get("autor", ""), 80), "centro": corto(raw.get("centro", ""), 40),
+         "fuentes": corto(raw.get("fuentes", ""), 160), "nota": corto(raw.get("nota", ""), 120), "unidad": corto(raw.get("unidad", ""), 70)}
+    if d["layout"] not in DISENOS:
+        d["layout"] = "puntos_imagen"
+    for lado in ("izq", "der"):
+        v = raw.get(lado) if isinstance(raw.get(lado), dict) else {}
+        d[lado] = {"titulo": corto(v.get("titulo", ""), 40), "items": [corto(x if not isinstance(x, dict) else x.get("texto", ""), 90) for x in (v.get("items") or []) if x][:5]}
+    cols = [corto(x, 40) for x in raw.get("columnas", []) if x] if isinstance(raw.get("columnas"), list) else []
+    d["columnas"] = cols[:5]
+    d["filas"] = [[corto(x, 70) for x in f] for f in raw.get("filas", []) if isinstance(f, list)][:6] if isinstance(raw.get("filas"), list) else []
+    d["tipo"] = raw.get("tipo") if raw.get("tipo") in ("bar", "pie", "line") else "bar"
+    d["categorias"] = [corto(x, 22) for x in raw.get("categorias", [])][:8] if isinstance(raw.get("categorias"), list) else []
+    series = []
+    for s in raw.get("series", []) if isinstance(raw.get("series"), list) else []:
+        vals = [numero_de(v) for v in (s.get("valores") or [])] if isinstance(s, dict) else []
+        if vals and all(v is not None for v in vals):
+            series.append({"nombre": corto(s.get("nombre", "Datos"), 28), "valores": vals})
+    d["series"] = series
+    return arreglar_contenido(d)
+
+def arreglar_contenido(d):
+    """Si faltan datos para el diseño elegido, usa otro que sí funcione (nunca queda una diapositiva vacía)."""
+    L, items = d["layout"], d["items"]
+    ok = True
+    if L == "grafico":
+        n = len(d["categorias"])
+        ok = n >= 2 and d["series"] and all(len(s["valores"]) == n for s in d["series"]) and not (d["tipo"] == "pie" and len(d["series"]) > 1)
+        if d["tipo"] == "pie" and ok and any(v < 0 for v in d["series"][0]["valores"]):
+            ok = False
+    elif L == "tabla":
+        ok = len(d["columnas"]) >= 2 and len(d["filas"]) >= 2
+    elif L == "comparacion":
+        ok = len(d["izq"]["items"]) >= 2 and len(d["der"]["items"]) >= 2 and d["izq"]["titulo"] and d["der"]["titulo"]
+    elif L == "cifra":
+        ok = bool(d["valor"])
+    elif L == "cita":
+        if not d["texto"] and items:
+            d["texto"] = items[0]["texto"] or items[0]["titulo"]
+        ok = bool(d["texto"])
+    elif L == "linea_tiempo":
+        ok = len(items) >= 3 and sum(1 for i in items if i.get("fecha")) >= len(items) - 1
+    elif L in ("proceso", "mapa"):
+        ok = len(items) >= 3
+    elif L == "tarjetas":
+        ok = len(items) >= 2
+    elif L == "agenda":
+        ok = len(items) >= 2
+    elif L in ("portada", "seccion", "imagen_completa"):
+        ok = bool(d["titulo"])
+    elif L == "cierre":
+        ok = len(items) >= 1
+    elif L == "puntos_imagen":
+        ok = len(items) >= 1
+    if not ok:
+        if len(items) >= 3:
+            d["layout"] = "tarjetas"
+        elif items:
+            d["layout"] = "puntos_imagen"
+        elif d["texto"]:
+            d["items"] = [{"titulo": "", "texto": d["texto"]}]
+            d["layout"] = "puntos_imagen"
+        elif L in ("portada", "seccion", "imagen_completa", "cierre"):
+            d["layout"] = L
+        else:
+            d["layout"] = "vacia"
+    if d["layout"] == "tarjetas" and len(d["items"]) < 2:
+        d["layout"] = "puntos_imagen"
+    if d["imagen"] is not None and d["layout"] not in LAYOUTS_CON_IMAGEN:
+        d["layout"] = "puntos_imagen" if d["items"] else "imagen_completa"
+    return d
+
+def variar(slides):
+    """Evita dos diseños iguales seguidos cambiando entre los que comparten contenido."""
+    for i in range(1, len(slides)):
+        a, b = slides[i - 1], slides[i]
+        if a["layout"] == b["layout"] and b["layout"] in INTERCAMBIABLES and b.get("imagen") is None:
+            for alt in INTERCAMBIABLES:
+                if alt != b["layout"] and alt != "puntos_imagen" and not (alt == "proceso" and len(b["items"]) < 3):
+                    nxt = slides[i + 1]["layout"] if i + 1 < len(slides) else None
+                    if alt != nxt:
+                        b["layout"] = alt
+                        break
+    return slides
+
+# ---------- Construcción y revisión ----------
+def construir_pptx(plan, estilo, imgs, modo, saltar_a_tarjetas=()):
+    t = TEMAS_PPT.get(estilo) or TEMAS_PPT["Profesional"]
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(ANCHO), Inches(ALTO)
+    prs.core_properties.title = plan["titulo"]
+    prs.core_properties.author = "Quintillizas AI"
+    slides = [dict(s) for s in plan["diapositivas"]]
+    for i in saltar_a_tarjetas:
+        if i < len(slides) and slides[i]["items"] and slides[i]["layout"] not in ("portada", "cierre", "seccion"):
+            slides[i]["layout"] = "tarjetas" if len(slides[i]["items"]) >= 2 else "puntos_imagen"
+    proporcion = {}
+    for k, b in imgs.items():
+        try:
+            w, h = Image.open(BytesIO(b)).size
+            proporcion[k] = w / h
+        except Exception:
+            pass
+    c = SimpleNamespace(prs=prs, t=t, imgs=imgs, modo=modo, proporcion=proporcion, titulo_pres=corto(plan["titulo"], 70), sec=0, n=0,
+                        nombres={im["id"]: im["nombre"] for im in plan.get("imagenes", [])}, recortes=[], slide=None, hero=False)
+    for i, d in enumerate(slides):
+        c.n = i + 1
+        DISENOS[d["layout"]](c, d)
+        if d.get("notas"):
+            c.slide.notes_slide.notes_text_frame.text = d["notas"]
+    buf = BytesIO()
+    prs.save(buf)
+    return buf.getvalue(), prs
+
+def revisar_pptx(prs):
+    """Busca textos fuera de la hoja o encimados. Devuelve [(número de diapositiva, problema)]."""
+    problemas = []
+    W, H = prs.slide_width, prs.slide_height
+    tol = Inches(0.05)
+    for n, sl in enumerate(prs.slides, 1):
+        cajas = []
+        for sh in sl.shapes:
+            if sh.name.startswith("deco"):
+                continue
+            x, y, w, h = sh.left, sh.top, sh.width, sh.height
+            tiene = sh.has_text_frame and sh.text_frame.text.strip()
+            if sh.name != "img" and (x < -tol or y < -tol or x + w > W + tol or y + h > H + tol):
+                problemas.append((n, f"{sh.name} se sale de la diapositiva"))
+            if sh.name.startswith("txt") and not tiene and sh.name != "txt-aux":
+                problemas.append((n, f"{sh.name} está vacío"))
+            if sh.name.startswith("txt") or sh.name in ("img", "tabla", "grafico"):
+                cajas.append((sh.name, x, y, w, h))
+        for i in range(len(cajas)):
+            for j in range(i):
+                a, b = cajas[i], cajas[j]
+                ix = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+                iy = min(a[2] + a[4], b[2] + b[4]) - max(a[2], b[2])
+                if ix > Inches(0.1) and iy > Inches(0.1):
+                    menor = min(a[3] * a[4], b[3] * b[4])
+                    if ix * iy > 0.08 * menor and not ({a[0], b[0]} <= {"txt-pendiente", "txt-clave"}):
+                        problemas.append((n, f"{a[0]} y {b[0]} se encimadas"))
+    return problemas
+
+def armar_y_revisar(plan, estilo, imgs, modo):
+    """Construye el archivo, lo revisa y corrige las diapositivas con problemas (hasta 2 pasadas)."""
+    cambiar, informe = set(), []
+    for _ in range(3):
+        datos, prs = construir_pptx(plan, estilo, imgs, modo, cambiar)
+        malas = revisar_pptx(prs)
+        informe = malas
+        nuevos = {n - 1 for n, _ in malas} - cambiar
+        if not nuevos:
+            break
+        cambiar |= nuevos
+    return datos, informe, len(cambiar)
+
+# ---------- Trabajos en segundo plano ----------
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+PASOS_PLAN = [("Investigar el tema", "Itsuki"), ("Armar el boceto", "Miku"), ("Redactar las diapositivas", "Ichika"), ("Preparar la lista de imágenes", "Yotsuba")]
+PASOS_ARMADO = [("Elegir colores y plantilla", "Nino"), ("Distribuir las imágenes", "Yotsuba"), ("Revisar la calidad", "Itsuki"), ("Armar el PowerPoint", "Miku")]
+NUMEROS = {"cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14, "quince": 15,
+           "dieciseis": 16, "diecisiete": 17, "dieciocho": 18, "diecinueve": 19, "veinte": 20}
+
+def cantidad_pedida(texto):
+    t = sin_tildes(texto)
+    m = re.search(r"\b(\d{1,2}|" + "|".join(NUMEROS) + r")\s*(diapositivas?|slides?|laminas?|paginas?|hojas?)\b", t)
+    if not m:
+        m = re.search(r"\b(?:de|con|en)\s+(\d{1,2})\s+(?:diapositivas?|slides?|laminas?)", t)
+    if not m:
+        return None
+    v = m.group(1)
+    n = int(v) if v.isdigit() else NUMEROS[v]
+    return max(2, min(MAX_DIAPOSITIVAS, n))
+
+def tema_de(texto):
+    t = re.sub(r"\b(hazme|haz|crea|creame|genera|generame|prepara|preparame|elabora|armame|arma|dise[ñn]a|necesito|quiero|puedes|me haces|por favor)\b", " ", texto, flags=re.IGNORECASE)
+    t = re.sub(r"\b(una|un|la|el|mi|de|en|con|para)?\s*(presentaci[oó]n(es)?|diapositivas?|power\s*point|powerpoint|pptx|slides?|l[aá]minas?)\b", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"\b(\d{1,2}|" + "|".join(NUMEROS) + r")\s*(diapositivas?|slides?|l[aá]minas?)?", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"^\W*(sobre|acerca de|del?|que hable de|que trate de|con el tema)\b", " ", t.strip(), flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", t).strip(" ,.:;¿?¡!") or texto.strip()
+
+def json_de(texto):
+    if not texto:
+        return None
+    t = re.sub(r"```(?:json)?", "", texto)
+    i, j = t.find("{"), t.rfind("}")
+    if i < 0 or j <= i:
+        return None
+    t = t[i:j + 1]
+    for intento in (t, re.sub(r",\s*([}\]])", r"\1", t)):
+        try:
+            return json.loads(intento)
+        except ValueError:
+            continue
+    return None
+
+class Presupuesto:
+    """Cuenta los tokens gastados en el último minuto para no pasar el límite gratis de Groq."""
+    def __init__(self):
+        self.reg = collections.deque()
+        self.lock = threading.Lock()
+
+    def espera(self, tokens):
+        with self.lock:
+            ahora = time.time()
+            while self.reg and ahora - self.reg[0][0] > 60:
+                self.reg.popleft()
+            usado, falta = sum(x[1] for x in self.reg), 0
+            for t0, tk in self.reg:
+                if usado + tokens <= PRES_TPM:
+                    break
+                falta = max(falta, 60 - (ahora - t0) + 0.5)
+                usado -= tk
+            return min(falta, 60)
+
+    def anota(self, tokens):
+        with self.lock:
+            self.reg.append((time.time(), tokens))
+
+PRESUPUESTO = Presupuesto()
+
+def poner_eta(job, segundos, mensaje=None):
+    job["eta_fin"] = time.time() + max(0, segundos)
+    if mensaje is not None:
+        job["mensaje"] = mensaje
+
+def paso(job, i, estado):
+    job["pasos"][i]["estado"] = estado
+
+def llamar_ia(job, mensajes, max_tokens, temperatura=0.5):
+    """Llama a Groq esperando si hace falta; actualiza el tiempo estimado si hay que esperar."""
+    estimado = sum(len(m["content"]) for m in mensajes) // 3 + int(max_tokens * 0.7)
+    for intento in range(4):
+        espera = PRESUPUESTO.espera(estimado)
+        if espera > 0.5:
+            poner_eta(job, job["eta_fin"] - time.time() + espera, "Espero unos segundos para no pasar el límite de la IA…")
+            time.sleep(espera)
+        try:
+            ini = time.time()
+            comp = cliente.chat.completions.create(model="openai/gpt-oss-120b", messages=mensajes, temperature=temperatura,
+                                                   max_tokens=max_tokens, reasoning_effort="low")
+            usado = getattr(getattr(comp, "usage", None), "total_tokens", None) or estimado
+            PRESUPUESTO.anota(usado)
+            job["dur_llamada"] = time.time() - ini
+            return comp.choices[0].message.content or ""
+        except Exception as e:
+            if getattr(e, "status_code", None) == 429 and intento < 3:
+                poner_eta(job, job["eta_fin"] - time.time() + 25, "La IA está ocupada; espero un momento…")
+                PRESUPUESTO.anota(PRES_TPM)
+                time.sleep(25)
+                continue
+            raise
+    return ""
+
+ESQUEMA_PROMPT = """Eres un equipo profesional de diseñadores de presentaciones. Planifica la presentación que pide el usuario.
+Responde SOLO con JSON válido, sin texto extra:
+{"titulo":"título atractivo (máx. 8 palabras)","subtitulo":"frase corta","estilo":"%(estilos)s",
+ "imagenes":[{"id":1,"nombre":"búsqueda concreta para Google Imágenes","descripcion":"qué debe mostrar la imagen","orientacion":"horizontal|vertical"}],
+ "diapositivas":[{"n":1,"layout":"portada","titulo":"...","resumen":"qué va en la diapositiva","imagen":1}]}
+Diseños disponibles (layout): portada, agenda, seccion, puntos_imagen, tarjetas, cifra, comparacion, linea_tiempo, proceso, tabla, grafico, cita, imagen_completa, mapa, cierre.
+Reglas:
+- La primera es "portada" y la última "cierre". %(cantidad)s
+- Varía los diseños: no repitas el mismo dos veces seguidas y no uses "puntos_imagen" más de la mitad de las veces.
+- Usa "grafico", "tabla" o "cifra" SOLO si la información de internet trae cifras reales para ellos. Nunca inventes datos.
+- "linea_tiempo" solo si hay fechas o etapas ordenadas; "proceso" para pasos; "comparacion" para dos cosas opuestas; "mapa" para un concepto con 3 a 6 partes.
+- Imágenes: pide entre %(minimg)d y %(maximg)d en total, solo en diapositivas con layout portada, puntos_imagen o imagen_completa. Cada imagen se usa en UNA diapositiva. El nombre debe ser una búsqueda concreta y fácil de encontrar (ej.: "Toma de la Bastilla 1789 pintura"). Si un tema no necesita fotos, pide menos.
+- Elige "estilo" entre: %(estilos)s, el que mejor combine con el tema.
+- Los títulos son cortos (máx. 7 palabras)."""
+
+CONTENIDO_PROMPT = """Eres un equipo de redactores de presentaciones. Escribe el contenido de estas diapositivas usando SOLO la información de la investigación (no inventes datos, fechas ni cifras).
+Responde SOLO con JSON: {"diapositivas":[{...},{...}]} con un objeto por diapositiva, en el mismo orden, cada uno con "n","titulo","notas" (guion de 2 o 3 frases para exponer, máx. 45 palabras) y los campos de su diseño:
+- portada / imagen_completa / seccion: "subtitulo" (frase corta)
+- agenda: "items":[{"titulo":"tema"}] (4 a 7 temas)
+- puntos_imagen: "items":[{"titulo":"2-4 palabras","texto":"idea de máx. 18 palabras"}] (3 o 4 elementos)
+- tarjetas / proceso: "items":[{"titulo":"2-4 palabras","texto":"máx. 16 palabras"}] (3 a 5 elementos)
+- cifra: "valor":"dato corto, ej. 70%%","etiqueta":"qué significa","items":[{"texto":"idea corta"}] (2 o 3)
+- comparacion: "izq":{"titulo":"..","items":["..",".."]},"der":{"titulo":"..","items":["..",".."]} (3 ideas cortas por lado)
+- linea_tiempo: "items":[{"fecha":"año o etapa","titulo":"hecho en pocas palabras"}] (3 a 6, en orden)
+- tabla: "columnas":["..",".."],"filas":[["..",".."]] (máx. 4 columnas y 5 filas, celdas de pocas palabras)
+- grafico: "tipo":"bar|pie|line","categorias":[".."],"series":[{"nombre":"..","valores":[números reales]}],"unidad":"unidad y fuente","items":[{"texto":"lo que muestra, máx. 15 palabras"}] (2 o 3)
+- cita: "texto":"frase real y breve","autor":"quién la dijo"
+- mapa: "centro":"concepto central","items":[{"titulo":"rama","hijos":["detalle corto","detalle corto"]}] (3 a 6 ramas)
+- cierre: "items":[{"titulo":"idea clave","texto":"máx. 14 palabras"}] (3 o 4), "fuentes":"fuentes principales"
+Evita párrafos largos: cada frase es corta y clara."""
+
+def investigar(job, tema):
+    textos = []
+    for q in (tema, tema + " datos cifras estadísticas", tema + " historia ejemplos importancia"):
+        try:
+            for r in DDGS().text(q, max_results=5):
+                textos.append(f"- {r.get('title', '')}: {r.get('body', '')}")
+        except Exception:
+            continue
+        if sum(len(x) for x in textos) > 4800:
+            break
+    vistos, limpios = set(), []
+    for x in textos:
+        if x[:60] not in vistos:
+            vistos.add(x[:60])
+            limpios.append(x)
+    return "\n".join(limpios)[:4800]
+
+def planear_trabajo(job):
+    try:
+        peticion, n_pedido, hermana = job["peticion"], job["cantidad"], job["hermana"]
+        tema = tema_de(peticion)
+        job["tema"] = tema
+        poner_eta(job, 20 + 12 * math.ceil((n_pedido or 10) / 5), "Investigando…")
+        paso(job, 0, "activo")
+        info = investigar(job, tema)
+        paso(job, 0, "hecho")
+        sin_web = len(info) < 200
+        paso(job, 1, "activo")
+        estilos = ", ".join(TEMAS_PPT)
+        if n_pedido:
+            cant = f"Debe tener EXACTAMENTE {n_pedido} diapositivas (ni una más, ni una menos)."
+            minimg, maximg = 2, max(3, min(10, n_pedido // 2 + 1))
+        else:
+            cant = "El usuario no dijo cuántas: decide tú entre 7 y 16 según la complejidad del tema (hasta 20 si es muy amplio)."
+            minimg, maximg = 4, 9
+        sistema = ESQUEMA_PROMPT % dict(estilos=estilos, cantidad=cant, minimg=minimg, maximg=maximg)
+        extra = ("\nNo hay información de internet: no uses grafico, tabla ni cifra, y no inventes datos." if sin_web else "")
+        esquema = None
+        for intento in range(2):
+            salida = llamar_ia(job, [{"role": "system", "content": sistema + extra},
+                                     {"role": "system", "content": "Información de internet:\n" + (info or "(no disponible)")},
+                                     {"role": "user", "content": peticion + ("" if not intento else "\nRESPONDE SOLO CON EL JSON y respeta la cantidad pedida.")}],
+                               2600, 0.5)
+            esquema = json_de(salida)
+            if esquema and isinstance(esquema.get("diapositivas"), list) and len(esquema["diapositivas"]) >= 2:
+                if not n_pedido or len(esquema["diapositivas"]) == n_pedido:
+                    break
+        if not esquema or not isinstance(esquema.get("diapositivas"), list) or len(esquema["diapositivas"]) < 2:
+            raise ValueError("La IA no devolvió un boceto válido.")
+        base = esquema["diapositivas"][:MAX_DIAPOSITIVAS]
+        if n_pedido:
+            base = ajustar_cantidad(base, n_pedido)
+        paso(job, 1, "hecho")
+        # imágenes: cada una en una sola diapositiva que admita imagen
+        imagenes_in = {}
+        for im in esquema.get("imagenes") or []:
+            if isinstance(im, dict) and im.get("id") is not None:
+                imagenes_in[str(im["id"])] = im
+        plan_slides, usadas = [], {}
+        for i, b in enumerate(base):
+            lay = b.get("layout") if b.get("layout") in DISENOS else "puntos_imagen"
+            iid = str(b.get("imagen")) if b.get("imagen") not in (None, "", "null") else None
+            if iid is not None and (iid not in imagenes_in or iid in usadas):
+                iid = None
+            if i == 0:
+                lay = "portada"
+            elif i == len(base) - 1:
+                lay = "cierre"
+            elif lay == "portada" or lay == "cierre":
+                lay = "tarjetas"
+            if iid is not None and lay not in LAYOUTS_CON_IMAGEN:
+                lay = "puntos_imagen"
+            if iid is not None:
+                usadas[iid] = i + 1
+            plan_slides.append({"layout": lay, "titulo": corto(b.get("titulo", ""), 80), "resumen": corto(b.get("resumen", ""), 220), "imagen_orig": iid})
+        # contenido por bloques para no pasar el límite de tokens
+        paso(job, 2, "activo")
+        bloques = [plan_slides[i:i + 5] for i in range(0, len(plan_slides), 5)]
+        promedio = job.get("dur_llamada", 14)
+        poner_eta(job, len(bloques) * (promedio + 3) + 8, "Redactando las diapositivas…")
+        escritas = {}
+        for k, blq in enumerate(bloques):
+            ini = k * 5
+            pedido = [{"n": ini + j + 1, "layout": s["layout"], "titulo": s["titulo"], "resumen": s["resumen"]} for j, s in enumerate(blq)]
+            data = None
+            for intento in range(2):
+                salida = llamar_ia(job, [{"role": "system", "content": CONTENIDO_PROMPT},
+                                         {"role": "system", "content": "Tema: " + tema + "\nTítulo de la presentación: " + corto(esquema.get("titulo", tema), 80) + "\nInvestigación:\n" + (info or "(sin internet: usa solo lo que sabes con seguridad y no des cifras)")},
+                                         {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 3000, 0.45)
+                data = json_de(salida)
+                if data and isinstance(data.get("diapositivas"), list):
+                    break
+            for j, s in enumerate(blq):
+                crudo = {}
+                if data:
+                    lista_d = data["diapositivas"]
+                    crudo = next((x for x in lista_d if isinstance(x, dict) and x.get("n") == ini + j + 1), None) or (lista_d[j] if j < len(lista_d) and isinstance(lista_d[j], dict) else {})
+                escritas[ini + j] = crudo
+            restantes = len(bloques) - k - 1
+            poner_eta(job, restantes * (job.get("dur_llamada", promedio) + 3) + 6, "Redactando las diapositivas…")
+        paso(job, 2, "hecho")
+        paso(job, 3, "activo")
+        final = []
+        for i, s in enumerate(plan_slides):
+            d = normalizar_diapositiva(escritas.get(i, {}) | {"titulo": escritas.get(i, {}).get("titulo") or s["titulo"]}, {"layout": s["layout"], "titulo": s["titulo"], "imagen": s["imagen_orig"]})
+            if d["layout"] == "vacia":
+                continue
+            if not d["notas"]:
+                d["notas"] = s["resumen"]
+            final.append(d)
+        if len(final) < 2:
+            raise ValueError("No se pudo redactar el contenido.")
+        final[0]["layout"] = "portada" if final[0]["layout"] != "portada" else "portada"
+        final[0]["titulo"] = corto(esquema.get("titulo") or final[0]["titulo"], 80)
+        final[0]["subtitulo"] = final[0]["subtitulo"] or corto(esquema.get("subtitulo", ""), 140)
+        final = variar(final)
+        # numera las imágenes en orden de aparición
+        slots, nuevo_id = [], 0
+        for n, d in enumerate(final, 1):
+            if d.get("imagen") is not None:
+                nuevo_id += 1
+                orig = imagenes_in[d["imagen"]]
+                slots.append({"id": nuevo_id, "nombre": corto(orig.get("nombre") or d["titulo"], 90), "descripcion": corto(orig.get("descripcion", ""), 150),
+                              "orientacion": "vertical" if str(orig.get("orientacion", "")).lower().startswith("v") else "horizontal", "diapositiva": n})
+                d["imagen"] = nuevo_id
+        estilo = esquema.get("estilo") if esquema.get("estilo") in TEMAS_PPT else "Profesional"
+        paso(job, 3, "hecho")
+        job["plan"] = {"titulo": final[0]["titulo"], "estilo": estilo, "diapositivas": final, "imagenes": slots}
+        job["estado"] = "esperando_imagenes"
+        poner_eta(job, 0, "Listo el boceto")
+    except Exception as e:
+        app.logger.exception("Error planeando la presentación")
+        job["estado"] = "error"
+        if getattr(e, "status_code", None) == 429:
+            job["error"] = "La IA está muy ocupada ahora. Espera un minuto e inténtalo otra vez. 💙"
+        else:
+            job["error"] = "No pude armar el boceto de la presentación. Inténtalo otra vez, por favor. 💙"
+
+def ajustar_cantidad(base, n):
+    base = list(base)
+    while len(base) > n:
+        idx = next((i for i, b in enumerate(base[1:-1], 1) if b.get("layout") in ("seccion", "agenda", "cita")), None)
+        base.pop(idx if idx is not None else len(base) - 2)
+    while len(base) < n:
+        titulos = [b.get("titulo", "") for b in base[1:-1]][:4]
+        base.insert(len(base) - 1, {"layout": "tarjetas", "titulo": "Ideas clave", "resumen": "Repaso de las ideas principales: " + "; ".join(titulos), "imagen": None})
+    return base
+
+def guardar_imagen(archivo):
+    """Valida y reduce la imagen subida. Devuelve bytes JPEG o None."""
+    try:
+        datos = archivo.read()
+        if not datos or len(datos) > 8 * 1024 * 1024:
+            return None
+        im = Image.open(BytesIO(datos))
+        im.verify()
+        im = Image.open(BytesIO(datos))
+        if im.format not in ("JPEG", "PNG", "WEBP", "GIF", "BMP"):
+            return None
+        im = im.convert("RGBA")
+        fondo_b = Image.new("RGB", im.size, (255, 255, 255))
+        fondo_b.paste(im, mask=im.split()[3])
+        fondo_b.thumbnail((1920, 1920))
+        if min(fondo_b.size) < 80:
+            return None
+        out = BytesIO()
+        fondo_b.save(out, "JPEG", quality=86)
+        return out.getvalue()
+    except Exception:
+        return None
+
+def armar_trabajo(job, estilo, imgs, modo):
+    try:
+        poner_eta(job, 7, "Diseñando…")
+        paso(job, 0, "activo")
+        time.sleep(0.4)
+        paso(job, 0, "hecho")
+        paso(job, 1, "activo")
+        time.sleep(0.4)
+        paso(job, 1, "hecho")
+        paso(job, 2, "activo")
+        datos, problemas, corregidas = armar_y_revisar(job["plan"], estilo, imgs, modo)
+        paso(job, 2, "hecho")
+        paso(job, 3, "activo")
+        job["archivo"] = datos
+        job["revision"] = {"problemas": len(problemas), "corregidas": corregidas, "total": len(job["plan"]["diapositivas"]),
+                           "con_imagen": sum(1 for d in job["plan"]["diapositivas"] if d.get("imagen") in imgs),
+                           "pendientes": sum(1 for im in job["plan"]["imagenes"] if im["id"] not in imgs)}
+        paso(job, 3, "hecho")
+        job["estilo_final"] = estilo
+        job["estado"] = "listo"
+        poner_eta(job, 0, "¡Listo!")
+    except Exception:
+        app.logger.exception("Error armando la presentación")
+        job["estado"] = "error"
+        job["error"] = "No pude armar el archivo de PowerPoint. Inténtalo otra vez, por favor. 💙"
+
+def limpiar_trabajos():
+    ahora = time.time()
+    with JOBS_LOCK:
+        for k in [k for k, j in JOBS.items() if ahora - j["creado"] > 3600]:
+            del JOBS[k]
+
+def trabajo_de(jid):
+    j = JOBS.get(jid)
+    if not j or j["uid"] != session.get("user_id"):
+        return None
+    return j
+
+@app.route('/presentacion/planear', methods=['POST'])
+@limiter.limit("6 per hour")
+def pres_planear():
+    if 'user_id' not in session:
+        return jsonify({"error": "Debes iniciar sesión."})
+    if not PPTX_OK:
+        return jsonify({"error": "Falta instalar python-pptx y Pillow. Agrégalos a requirements.txt y vuelve a desplegar. 💙"})
+    datos = request.get_json(silent=True) or {}
+    mensaje = str(datos.get("mensaje", "")).strip()[:1500]
+    hermana = datos.get("hermana") if datos.get("hermana") in HERMANAS_VALIDAS else "Miku"
+    if not mensaje:
+        return jsonify({"error": "Dime de qué quieres la presentación. 💙"})
+    if es_riesgo_autolesion(mensaje) or es_contenido_inapropiado(mensaje):
+        return jsonify({"error": "Lo siento, no puedo ayudar con ese tema. ¿Hacemos una presentación de otro tema? 💙"})
+    limpiar_trabajos()
+    with JOBS_LOCK:
+        activos = [j for j in JOBS.values() if j["estado"] in ("planeando", "creando")]
+        if any(j["uid"] == session["user_id"] for j in activos):
+            return jsonify({"error": "Ya estoy preparando una presentación para ti. Espera a que termine. 💙"})
+        if len(activos) >= 4 or len(JOBS) >= 25:
+            return jsonify({"error": "Hay muchas presentaciones en proceso. Inténtalo en un minuto. 💙"})
+        jid = uuid.uuid4().hex[:16]
+        job = {"id": jid, "uid": session["user_id"], "creado": time.time(), "estado": "planeando", "peticion": mensaje, "cantidad": cantidad_pedida(mensaje),
+               "hermana": hermana, "pasos": [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_PLAN], "eta_fin": time.time() + 40,
+               "mensaje": "Empezando…", "plan": None, "error": None, "archivo": None}
+        JOBS[jid] = job
+    threading.Thread(target=planear_trabajo, args=(job,), daemon=True).start()
+    return jsonify({"id": jid})
+
+@app.route('/presentacion/estado/<jid>')
+@limiter.exempt
+def pres_estado(jid):
+    j = trabajo_de(jid)
+    if not j:
+        return jsonify({"estado": "error", "error": "No encuentro esa presentación (puede haber pasado mucho tiempo). Pídela otra vez. 💙"})
+    r = {"estado": j["estado"], "pasos": j["pasos"], "eta": round(max(0, j["eta_fin"] - time.time()), 1), "mensaje": j["mensaje"], "cantidad": j["cantidad"]}
+    if j["estado"] == "esperando_imagenes":
+        p = j["plan"]
+        r["plan"] = {"titulo": p["titulo"], "estilo": p["estilo"], "imagenes": p["imagenes"], "estilos": list(TEMAS_PPT),
+                     "diapositivas": [{"n": i + 1, "layout": d["layout"], "titulo": d["titulo"]} for i, d in enumerate(p["diapositivas"])]}
+    if j["estado"] == "listo":
+        r["revision"] = j["revision"]
+        r["titulo"] = j["plan"]["titulo"]
+        r["estilo"] = j["estilo_final"]
+        r["total"] = len(j["plan"]["diapositivas"])
+    if j["estado"] == "error":
+        r["error"] = j["error"]
+    return jsonify(r)
+
+@app.route('/presentacion/crear/<jid>', methods=['POST'])
+@limiter.limit("20 per hour")
+def pres_crear(jid):
+    j = trabajo_de(jid)
+    if not j or j["estado"] not in ("esperando_imagenes", "listo", "error") or not j.get("plan"):
+        return jsonify({"error": "Esa presentación ya no está disponible. Pídela otra vez. 💙"})
+    modo = "sin" if request.form.get("modo") == "sin" else "con"
+    estilo = request.form.get("estilo") if request.form.get("estilo") in TEMAS_PPT else j["plan"]["estilo"]
+    imgs, rechazadas = {}, []
+    if modo == "con":
+        for im in j["plan"]["imagenes"]:
+            f = request.files.get(f"img_{im['id']}")
+            if f and f.filename:
+                datos = guardar_imagen(f)
+                if datos:
+                    imgs[im["id"]] = datos
+                else:
+                    rechazadas.append(im["id"])
+    j["estado"] = "creando"
+    j["pasos"] = [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_ARMADO]
+    j["archivo"] = None
+    threading.Thread(target=armar_trabajo, args=(j, estilo, imgs, modo), daemon=True).start()
+    return jsonify({"ok": True, "rechazadas": rechazadas})
+
+@app.route('/presentacion/descargar/<jid>')
+def pres_descargar(jid):
+    j = trabajo_de(jid)
+    if not j or not j.get("archivo"):
+        return "La presentación ya no está disponible. Pídela otra vez.", 404
+    nombre = re.sub(r"[^\w\- ]", "", j["plan"]["titulo"]).strip().replace(" ", "_")[:60] or "presentacion"
+    return send_file(BytesIO(j["archivo"]), as_attachment=True, download_name=f"{nombre}.pptx",
+                     mimetype="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+
+
 @app.errorhandler(429)
 def ratelimit_handler(e):
     if request.path in ['/responder', '/admin/responder_dev', '/admin/estado_miku']:
         return jsonify({"respuesta": "Estás enviando mensajes muy rápido. Espera unos segundos. 💙"}), 429
+    elif request.path.startswith('/presentacion'):
+        return jsonify({"error": "Has hecho muchas solicitudes de presentaciones. Espera un rato. 💙"}), 429
     elif request.path == '/reportar':
         return jsonify({"error": "Has enviado muchos reportes. Espera un minuto."}), 429
     else:
