@@ -1,12 +1,13 @@
 Flask
-werkzeug
+Werkzeug
 groq
 httpx
 gunicorn
 duckduckgo-search
-authlib
+Authlib
 requests
 python-dotenv
 Flask-Limiter
 Flask-WTF
 pypdf
+python-pptx
