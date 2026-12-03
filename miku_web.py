@@ -30,6 +30,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1, x_
 # SEGURIDAD
 # ==========================================
 app.config['SESSION_COOKIE_SECURE'] = True
+app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024   # tope de subida: evita que un archivo enorme tumbe el servidor
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
@@ -2766,6 +2767,8 @@ def responder():
 
     user_id = session['user_id']
     if user_id not in historiales:
+        if len(historiales) > 300:          # evita que la memoria crezca sin límite
+            historiales.pop(next(iter(historiales)))
         historiales[user_id] = {}
     if hermana not in historiales[user_id]:
         historiales[user_id][hermana] = []
@@ -3220,6 +3223,10 @@ def d_puntos_imagen(c, d):
     nueva(c, False, d["titulo"])
     iid = d.get("imagen")
     items = d["items"][:5]
+    if iid is None and c.modo == "sin":      # sin imágenes: el texto ocupa todo el ancho, sin recuadros de relleno
+        caja(c, MARGEN, 2.0, 0.09, 4.5, t["acento"])
+        lista(c, items, MARGEN + 0.3, 1.9, ANCHO_UTIL - 0.3, 4.8, 28)
+        return
     ratio = c.proporcion.get(iid)
     if ratio and ratio > 2.0:      # imagen muy ancha: franja arriba y texto abajo
         hueco_imagen(c, iid, MARGEN, 1.85, ANCHO_UTIL, 2.35)
@@ -3512,11 +3519,31 @@ def numero_de(v):
     except (TypeError, ValueError):
         return None
 
+CLAVES_ITEMS = ("items", "puntos", "puntos_clave", "puntos_principales", "contenido", "bullets", "elementos", "tarjetas", "pasos",
+                "hitos", "ramas", "detalles", "ideas", "lista", "eventos", "etapas")
+
+def frases(txt, maximo=4):
+    partes = re.split(r"(?<=[.!?;])\s+|\n+|\s[•·]\s", str(txt or ""))
+    return [p.strip(" -•·") for p in partes if len(p.strip(" -•·")) > 8][:maximo]
+
+def extraer_items(raw):
+    """La IA a veces llama de otra forma a la lista de ideas; se buscan los nombres más comunes."""
+    for k in CLAVES_ITEMS:
+        v = raw.get(k)
+        if isinstance(v, list) and v:
+            return v
+        if isinstance(v, str) and len(v) > 12:
+            return frases(v)
+    return []
+
+def tiene_contenido(d):
+    return bool(d["items"] or d["texto"] or d["valor"] or d["filas"] or d["series"] or (d["izq"]["items"] and d["der"]["items"]))
+
 def normalizar_diapositiva(raw, base):
     """Une lo planeado con lo escrito y se asegura de que el contenido sirva para el diseño."""
     d = {"layout": base.get("layout", "puntos_imagen"), "titulo": corto(raw.get("titulo") or base.get("titulo") or "", 80),
          "imagen": base.get("imagen"), "notas": corto(raw.get("notas", ""), 420), "subtitulo": corto(raw.get("subtitulo", ""), 140),
-         "items": lista_items(raw.get("items")), "valor": corto(raw.get("valor", ""), 9), "etiqueta": corto(raw.get("etiqueta", ""), 110),
+         "items": lista_items(extraer_items(raw)), "valor": corto(raw.get("valor", ""), 9), "etiqueta": corto(raw.get("etiqueta", ""), 110),
          "texto": corto(raw.get("texto", ""), 260), "autor": corto(raw.get("autor", ""), 80), "centro": corto(raw.get("centro", ""), 40),
          "fuentes": corto(raw.get("fuentes", ""), 160), "nota": corto(raw.get("nota", ""), 120), "unidad": corto(raw.get("unidad", ""), 70)}
     if d["layout"] not in DISENOS:
@@ -3535,6 +3562,11 @@ def normalizar_diapositiva(raw, base):
         if vals and all(v is not None for v in vals):
             series.append({"nombre": corto(s.get("nombre", "Datos"), 28), "valores": vals})
     d["series"] = series
+    if not d["subtitulo"] and d["layout"] in ("seccion", "portada") and base.get("resumen"):
+        f = frases(base["resumen"], 1)
+        d["subtitulo"] = corto(f[0], 120) if f else ""
+    if not tiene_contenido(d) and base.get("resumen"):      # si la IA no escribió nada, se usa lo que planeó el boceto
+        d["items"] = [{"titulo": "", "texto": corto(f, 170)} for f in frases(base["resumen"], 4)]
     return arreglar_contenido(d)
 
 def arreglar_contenido(d):
@@ -3567,7 +3599,7 @@ def arreglar_contenido(d):
     elif L in ("portada", "seccion", "imagen_completa"):
         ok = bool(d["titulo"])
     elif L == "cierre":
-        ok = len(items) >= 1
+        ok = True
     elif L == "puntos_imagen":
         ok = len(items) >= 1
     if not ok:
@@ -3578,10 +3610,10 @@ def arreglar_contenido(d):
         elif d["texto"]:
             d["items"] = [{"titulo": "", "texto": d["texto"]}]
             d["layout"] = "puntos_imagen"
-        elif L in ("portada", "seccion", "imagen_completa", "cierre"):
+        elif L in ("portada", "seccion", "imagen_completa"):
             d["layout"] = L
         else:
-            d["layout"] = "vacia"
+            d["layout"] = "seccion"      # nunca se borra una diapositiva: se mantiene la cantidad pedida
     if d["layout"] == "tarjetas" and len(d["items"]) < 2:
         d["layout"] = "puntos_imagen"
     if d["imagen"] is not None and d["layout"] not in LAYOUTS_CON_IMAGEN:
@@ -3907,21 +3939,22 @@ def planear_trabajo(job):
             plan_slides.append({"layout": lay, "titulo": corto(b.get("titulo", ""), 80), "resumen": corto(b.get("resumen", ""), 220), "imagen_orig": iid})
         # contenido por bloques para no pasar el límite de tokens
         paso(job, 2, "activo")
-        bloques = [plan_slides[i:i + 5] for i in range(0, len(plan_slides), 5)]
+        bloques = [plan_slides[i:i + 4] for i in range(0, len(plan_slides), 4)]
         promedio = job.get("dur_llamada", 14)
         poner_eta(job, len(bloques) * (promedio + 3) + 8, "Redactando las diapositivas…")
         escritas = {}
         for k, blq in enumerate(bloques):
-            ini = k * 5
+            ini = k * 4
             pedido = [{"n": ini + j + 1, "layout": s["layout"], "titulo": s["titulo"], "resumen": s["resumen"]} for j, s in enumerate(blq)]
             data = None
             for intento in range(2):
                 salida = llamar_ia(job, [{"role": "system", "content": CONTENIDO_PROMPT},
                                          {"role": "system", "content": "Tema: " + tema + "\nTítulo de la presentación: " + corto(esquema.get("titulo", tema), 80) + "\nInvestigación:\n" + (info or "(sin internet: usa solo lo que sabes con seguridad y no des cifras)")},
-                                         {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 3000, 0.45)
+                                         {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 3500, 0.45)
                 data = json_de(salida)
                 if data and isinstance(data.get("diapositivas"), list):
                     break
+                app.logger.warning("Contenido de presentación no válido (intento %s): %r", intento + 1, (salida or "")[:300])
             for j, s in enumerate(blq):
                 crudo = {}
                 if data:
@@ -3930,19 +3963,38 @@ def planear_trabajo(job):
                 escritas[ini + j] = crudo
             restantes = len(bloques) - k - 1
             poner_eta(job, restantes * (job.get("dur_llamada", promedio) + 3) + 6, "Redactando las diapositivas…")
+        # segunda oportunidad para las diapositivas que quedaron sin contenido
+        vacias = [i for i, s in enumerate(plan_slides) if s["layout"] not in ("portada", "seccion")
+                  and not tiene_contenido(normalizar_diapositiva(escritas.get(i, {}), {"layout": s["layout"], "titulo": s["titulo"], "imagen": None}))]
+        for k in range(0, len(vacias), 2):
+            grupo = vacias[k:k + 2]
+            pedido = [{"n": i + 1, "layout": plan_slides[i]["layout"], "titulo": plan_slides[i]["titulo"], "resumen": plan_slides[i]["resumen"]} for i in grupo]
+            poner_eta(job, job["eta_fin"] - time.time() + 12, "Reviso las diapositivas que quedaron cortas…")
+            salida = llamar_ia(job, [{"role": "system", "content": CONTENIDO_PROMPT},
+                                     {"role": "system", "content": "Tema: " + tema + "\nInvestigación:\n" + (info or "(sin internet)")},
+                                     {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 2500, 0.4)
+            data = json_de(salida)
+            if data and isinstance(data.get("diapositivas"), list):
+                for j, i in enumerate(grupo):
+                    nuevo = next((x for x in data["diapositivas"] if isinstance(x, dict) and x.get("n") == i + 1), None) or (data["diapositivas"][j] if j < len(data["diapositivas"]) and isinstance(data["diapositivas"][j], dict) else None)
+                    if nuevo:
+                        escritas[i] = nuevo
+            else:
+                app.logger.warning("Segundo intento sin JSON válido: %r", (salida or "")[:300])
         paso(job, 2, "hecho")
         paso(job, 3, "activo")
         final = []
         for i, s in enumerate(plan_slides):
-            d = normalizar_diapositiva(escritas.get(i, {}) | {"titulo": escritas.get(i, {}).get("titulo") or s["titulo"]}, {"layout": s["layout"], "titulo": s["titulo"], "imagen": s["imagen_orig"]})
-            if d["layout"] == "vacia":
-                continue
+            d = normalizar_diapositiva(escritas.get(i, {}) | {"titulo": escritas.get(i, {}).get("titulo") or s["titulo"]}, {"layout": s["layout"], "titulo": s["titulo"], "imagen": s["imagen_orig"], "resumen": s["resumen"]})
             if not d["notas"]:
                 d["notas"] = s["resumen"]
             final.append(d)
         if len(final) < 2:
             raise ValueError("No se pudo redactar el contenido.")
-        final[0]["layout"] = "portada" if final[0]["layout"] != "portada" else "portada"
+        final[0]["layout"] = "portada"
+        if final[-1]["layout"] == "cierre" and not final[-1]["items"]:     # el cierre siempre repasa las ideas principales
+            previos = [d for d in final[1:-1] if d["layout"] not in ("seccion", "agenda")][:4]
+            final[-1]["items"] = [{"titulo": corto(d["titulo"], 40), "texto": ""} for d in previos] or [{"titulo": "Gracias por su atención", "texto": ""}]
         final[0]["titulo"] = corto(esquema.get("titulo") or final[0]["titulo"], 80)
         final[0]["subtitulo"] = final[0]["subtitulo"] or corto(esquema.get("subtitulo", ""), 140)
         if not job["con_imagenes"]:      # sin imágenes: nada de paneles de relleno, solo texto y elementos gráficos
@@ -4129,6 +4181,10 @@ def pres_descargar(jid):
     return send_file(BytesIO(j["archivo"]), as_attachment=True, download_name=f"{nombre}.pptx",
                      mimetype="application/vnd.openxmlformats-officedocument.presentationml.presentation")
 
+
+@app.errorhandler(413)
+def archivo_muy_grande(e):
+    return jsonify({"error": "El archivo es demasiado grande (máximo 30 MB).", "respuesta": "El archivo es demasiado grande (máximo 30 MB). 💙"}), 413
 
 @app.errorhandler(429)
 def ratelimit_handler(e):
