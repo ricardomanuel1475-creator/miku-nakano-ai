@@ -1301,7 +1301,7 @@ HTML = r"""
             if (r.status === 429) return { error: 'Has pedido muchas presentaciones. Espera un rato. 💙' };
             return await r.json();
         }
-        async function presentacion(mensaje, idPensando, envio) {
+        async function presentacion(mensaje, idPensando, envio, imagenes) {
             const destino = document.getElementById(idPensando);
             const nombre = escapeHtml(envio.hermana);
             const chatDiv = document.getElementById('chat');
@@ -1309,8 +1309,15 @@ HTML = r"""
             const caja = destino.querySelector('.pres');
             const fin = texto => { caja.innerHTML = `<div class="pres-error">${escapeHtml(texto)}</div>`; };
             try {
-                const inicio = await presentacionPost('/presentacion/planear', JSON.stringify({ mensaje, hermana: envio.hermana }));
+                const inicio = await presentacionPost('/presentacion/planear', JSON.stringify({ mensaje, hermana: envio.hermana, imagenes }));
                 if (inicio.error) return fin(inicio.error);
+                if (inicio.preguntar) {
+                    caja.innerHTML = `<div class="pres-titulo">📊 Antes de empezar</div><div class="pres-resumen">¿Cómo quieres tus diapositivas?</div>
+                        <div class="pres-acciones"><button class="pres-crear" data-m="con">🖼️ Con imágenes</button><button class="pres-sin" data-m="sin">📝 Solo texto, gráficos y diagramas</button></div>
+                        <div class="pres-ayuda"><b>Con imágenes:</b> te daré la lista de las que necesito para que las busques y las subas.<br><b>Solo texto:</b> sin imágenes; usaré letras, gráficos, tablas, líneas de tiempo y mapas.</div>`;
+                    caja.querySelectorAll('button').forEach(b => b.onclick = () => presentacion(mensaje, idPensando, envio, b.dataset.m));
+                    return;
+                }
                 await seguirPresentacion(inicio.id, caja, envio, chatDiv);
             } catch (e) { console.error(e); fin('No pude conectar con el servidor. Inténtalo otra vez. 💙'); }
         }
@@ -1357,7 +1364,7 @@ HTML = r"""
             const lista = p.diapositivas.map(s => `<span><b>${s.n}.</b> ${escapeHtml(s.titulo)}</span>`).join('');
             const filas = p.imagenes.map(im => `<div class="pres-slot" data-id="${im.id}"><div class="pres-num">${im.id}</div><div class="pres-info"><b>${escapeHtml(im.nombre)}</b><small>${escapeHtml(im.descripcion)} · ${escapeHtml(im.orientacion)} · diapositiva ${im.diapositiva}</small><a class="pres-buscar" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(im.nombre)}">🔎 Buscar en Google</a></div><div class="pres-miniatura"></div><label class="pres-boton">Subir<input type="file" accept="image/*" hidden></label></div>`).join('');
             caja.innerHTML = `<div class="pres-titulo">📊 «${escapeHtml(p.titulo)}»</div>
-                <div class="pres-resumen">Ya tengo el boceto: <b>${p.diapositivas.length} diapositivas</b>${p.imagenes.length ? ` y necesito <b>${p.imagenes.length} imagen${p.imagenes.length > 1 ? 'es' : ''}</b>` : ' (no necesita imágenes)'}.</div>
+                <div class="pres-resumen">Ya tengo el boceto: <b>${p.diapositivas.length} diapositivas</b>${p.sin_imagenes ? ' <i>(solo texto, gráficos y diagramas, sin imágenes)</i>' : p.imagenes.length ? ` y necesito <b>${p.imagenes.length} imagen${p.imagenes.length > 1 ? 'es' : ''}</b>` : ' (no necesita imágenes)'}.</div>
                 <details class="pres-detalle"><summary>Ver las diapositivas</summary><div class="pres-lista">${lista}</div></details>
                 ${p.imagenes.length ? `<div class="pres-ayuda">Busca estas imágenes en Google, descárgalas y súbelas aquí. Puedes subirlas una por una o todas juntas (se asignan en orden). Si te falta alguna, dejaré el espacio preparado.</div><div class="pres-slots">${filas}</div>
                 <label class="pres-boton grande">📁 Subir varias imágenes<input class="pres-varias" type="file" accept="image/*" multiple hidden></label><div class="pres-contador"></div>` : ''}
@@ -2971,6 +2978,7 @@ def recortar_a(txt, ancho, alto, size, inter=1.22, factor=0.55):
 
 # ---------- Formas ----------
 def alfa(forma, pct):
+    from lxml import etree
     sf = forma._element.spPr.find(qn("a:solidFill"))
     if sf is not None and len(sf):
         a = etree.SubElement(sf[0], qn("a:alpha"))
@@ -3683,10 +3691,29 @@ def cantidad_pedida(texto):
     n = int(v) if v.isdigit() else NUMEROS[v]
     return max(2, min(MAX_DIAPOSITIVAS, n))
 
+def modo_imagenes_pedido(texto):
+    """'sin' si pide solo texto, 'con' si pide imágenes, None si no dijo nada (entonces se le pregunta)."""
+    t = sin_tildes(texto)
+    if re.search(r"\b(solo|pura|puro|unicamente|solamente)\s+(de\s+)?(texto|letras?|palabras)\b|\b(texto|letras?)\s+(solamente|nomas|no mas)\b|"
+                 r"\bsin\s+(ninguna\s+)?(imagenes|imagen|fotos?|fotografias|dibujos|ilustraciones)\b|"
+                 r"\bno\s+(quiero|uses|pongas|necesito|lleves?|incluyas|le pongas|me pidas)\s+(ninguna\s+|nada de\s+)?(imagenes|imagen|fotos?)\b", t):
+        return "sin"
+    if re.search(r"\b(con|incluye|incluyendo|incluir|que tenga|que lleve|llevar)\s+(las\s+|mis\s+|unas\s+)?(imagenes|imagen|fotos?|fotografias|ilustraciones)\b", t):
+        return "con"
+    return None
+
+def estilo_pedido(texto):
+    t = sin_tildes(texto)
+    for nombre in TEMAS_PPT:
+        if re.search(r"\b" + sin_tildes(nombre)[:-1] + r"[oae]s?\b", t) and re.search(r"estilo|plantilla|dise|tema visual|look|formato|colores", t):
+            return nombre
+    return None
+
 def tema_de(texto):
     t = re.sub(r"\b(hazme|haz|crea|creame|genera|generame|prepara|preparame|elabora|armame|arma|dise[ñn]a|necesito|quiero|puedes|me haces|por favor)\b", " ", texto, flags=re.IGNORECASE)
     t = re.sub(r"\b(una|un|la|el|mi|de|en|con|para)?\s*(presentaci[oó]n(es)?|diapositivas?|power\s*point|powerpoint|pptx|slides?|l[aá]minas?)\b", " ", t, flags=re.IGNORECASE)
     t = re.sub(r"\b(\d{1,2}|" + "|".join(NUMEROS) + r")\s*(diapositivas?|slides?|l[aá]minas?)?", " ", t, flags=re.IGNORECASE)
+    t = re.sub(r"\b(solo|pura|puro|solamente)\s+(de\s+)?(texto|letras?|palabras)\b|\bsin\s+(ninguna\s+)?(im[aá]genes|imagen|fotos?)\b|\bcon\s+(im[aá]genes|fotos?)\b|\b(en|con)\s+estilo\s+\w+", " ", t, flags=re.IGNORECASE)
     t = re.sub(r"^\W*(sobre|acerca de|del?|que hable de|que trate de|con el tema)\b", " ", t.strip(), flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", t).strip(" ,.:;¿?¡!") or texto.strip()
 
@@ -3774,7 +3801,7 @@ Reglas:
 - Varía los diseños: no repitas el mismo dos veces seguidas y no uses "puntos_imagen" más de la mitad de las veces.
 - Usa "grafico", "tabla" o "cifra" SOLO si la información de internet trae cifras reales para ellos. Nunca inventes datos.
 - "linea_tiempo" solo si hay fechas o etapas ordenadas; "proceso" para pasos; "comparacion" para dos cosas opuestas; "mapa" para un concepto con 3 a 6 partes.
-- Imágenes: pide entre %(minimg)d y %(maximg)d en total, solo en diapositivas con layout portada, puntos_imagen o imagen_completa. Cada imagen se usa en UNA diapositiva. El nombre debe ser una búsqueda concreta y fácil de encontrar (ej.: "Toma de la Bastilla 1789 pintura"). Si un tema no necesita fotos, pide menos.
+- %(regla_img)s
 - Elige "estilo" entre: %(estilos)s, el que mejor combine con el tema.
 - Los títulos son cortos (máx. 7 palabras)."""
 
@@ -3829,7 +3856,14 @@ def planear_trabajo(job):
         else:
             cant = "El usuario no dijo cuántas: decide tú entre 7 y 16 según la complejidad del tema (hasta 20 si es muy amplio)."
             minimg, maximg = 4, 9
-        sistema = ESQUEMA_PROMPT % dict(estilos=estilos, cantidad=cant, minimg=minimg, maximg=maximg)
+        con_img = job["con_imagenes"]
+        if con_img:
+            regla_img = (f"Imágenes: pide entre {minimg} y {maximg} en total, solo en diapositivas con layout portada, puntos_imagen o imagen_completa. Cada imagen se usa en UNA diapositiva. "
+                         "El nombre debe ser una búsqueda concreta y fácil de encontrar (ej.: \"Toma de la Bastilla 1789 pintura\"). Si un tema no necesita fotos, pide menos.")
+        else:
+            regla_img = ("El usuario NO quiere imágenes: \"imagenes\" debe ser [] y todas las diapositivas llevan \"imagen\":null. No uses los diseños puntos_imagen ni imagen_completa. "
+                         "Aprovecha tarjetas, cifra, comparacion, proceso, linea_tiempo, mapa, tabla y grafico (estos dos solo con datos reales) para que se vea atractiva solo con texto y elementos gráficos.")
+        sistema = ESQUEMA_PROMPT % dict(estilos=estilos, cantidad=cant, regla_img=regla_img)
         extra = ("\nNo hay información de internet: no uses grafico, tabla ni cifra, y no inventes datos." if sin_web else "")
         esquema = None
         for intento in range(2):
@@ -3849,7 +3883,7 @@ def planear_trabajo(job):
         paso(job, 1, "hecho")
         # imágenes: cada una en una sola diapositiva que admita imagen
         imagenes_in = {}
-        for im in esquema.get("imagenes") or []:
+        for im in (esquema.get("imagenes") or []) if job["con_imagenes"] else []:
             if isinstance(im, dict) and im.get("id") is not None:
                 imagenes_in[str(im["id"])] = im
         plan_slides, usadas = [], {}
@@ -3863,6 +3897,8 @@ def planear_trabajo(job):
             elif i == len(base) - 1:
                 lay = "cierre"
             elif lay == "portada" or lay == "cierre":
+                lay = "tarjetas"
+            if not job["con_imagenes"] and lay in ("puntos_imagen", "imagen_completa"):
                 lay = "tarjetas"
             if iid is not None and lay not in LAYOUTS_CON_IMAGEN:
                 lay = "puntos_imagen"
@@ -3909,6 +3945,11 @@ def planear_trabajo(job):
         final[0]["layout"] = "portada" if final[0]["layout"] != "portada" else "portada"
         final[0]["titulo"] = corto(esquema.get("titulo") or final[0]["titulo"], 80)
         final[0]["subtitulo"] = final[0]["subtitulo"] or corto(esquema.get("subtitulo", ""), 140)
+        if not job["con_imagenes"]:      # sin imágenes: nada de paneles de relleno, solo texto y elementos gráficos
+            for d in final:
+                d["imagen"] = None
+                if d["layout"] == "puntos_imagen" and len(d["items"]) >= 2:
+                    d["layout"] = "tarjetas"
         final = variar(final)
         # numera las imágenes en orden de aparición
         slots, nuevo_id = [], 0
@@ -3919,9 +3960,9 @@ def planear_trabajo(job):
                 slots.append({"id": nuevo_id, "nombre": corto(orig.get("nombre") or d["titulo"], 90), "descripcion": corto(orig.get("descripcion", ""), 150),
                               "orientacion": "vertical" if str(orig.get("orientacion", "")).lower().startswith("v") else "horizontal", "diapositiva": n})
                 d["imagen"] = nuevo_id
-        estilo = esquema.get("estilo") if esquema.get("estilo") in TEMAS_PPT else "Profesional"
+        estilo = job.get("estilo_pedido") or (esquema.get("estilo") if esquema.get("estilo") in TEMAS_PPT else "Profesional")
         paso(job, 3, "hecho")
-        job["plan"] = {"titulo": final[0]["titulo"], "estilo": estilo, "diapositivas": final, "imagenes": slots}
+        job["plan"] = {"titulo": final[0]["titulo"], "estilo": estilo, "diapositivas": final, "imagenes": slots, "sin_imagenes": not job["con_imagenes"]}
         job["estado"] = "esperando_imagenes"
         poner_eta(job, 0, "Listo el boceto")
     except Exception as e:
@@ -4017,6 +4058,9 @@ def pres_planear():
         return jsonify({"error": "Dime de qué quieres la presentación. 💙"})
     if es_riesgo_autolesion(mensaje) or es_contenido_inapropiado(mensaje):
         return jsonify({"error": "Lo siento, no puedo ayudar con ese tema. ¿Hacemos una presentación de otro tema? 💙"})
+    modo_img = datos.get("imagenes") if datos.get("imagenes") in ("con", "sin") else modo_imagenes_pedido(mensaje)
+    if modo_img is None:       # el usuario no dijo nada: se le pregunta, la IA no decide por su cuenta
+        return jsonify({"preguntar": "imagenes"})
     limpiar_trabajos()
     with JOBS_LOCK:
         activos = [j for j in JOBS.values() if j["estado"] in ("planeando", "creando")]
@@ -4026,7 +4070,7 @@ def pres_planear():
             return jsonify({"error": "Hay muchas presentaciones en proceso. Inténtalo en un minuto. 💙"})
         jid = uuid.uuid4().hex[:16]
         job = {"id": jid, "uid": session["user_id"], "creado": time.time(), "estado": "planeando", "peticion": mensaje, "cantidad": cantidad_pedida(mensaje),
-               "hermana": hermana, "pasos": [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_PLAN], "eta_fin": time.time() + 40,
+               "hermana": hermana, "con_imagenes": modo_img == "con", "estilo_pedido": estilo_pedido(mensaje), "pasos": [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_PLAN], "eta_fin": time.time() + 40,
                "mensaje": "Empezando…", "plan": None, "error": None, "archivo": None}
         JOBS[jid] = job
     threading.Thread(target=planear_trabajo, args=(job,), daemon=True).start()
@@ -4041,7 +4085,7 @@ def pres_estado(jid):
     r = {"estado": j["estado"], "pasos": j["pasos"], "eta": round(max(0, j["eta_fin"] - time.time()), 1), "mensaje": j["mensaje"], "cantidad": j["cantidad"]}
     if j["estado"] == "esperando_imagenes":
         p = j["plan"]
-        r["plan"] = {"titulo": p["titulo"], "estilo": p["estilo"], "imagenes": p["imagenes"], "estilos": list(TEMAS_PPT),
+        r["plan"] = {"titulo": p["titulo"], "estilo": p["estilo"], "imagenes": p["imagenes"], "sin_imagenes": p.get("sin_imagenes", False), "estilos": list(TEMAS_PPT),
                      "diapositivas": [{"n": i + 1, "layout": d["layout"], "titulo": d["titulo"]} for i, d in enumerate(p["diapositivas"])]}
     if j["estado"] == "listo":
         r["revision"] = j["revision"]
@@ -4058,7 +4102,7 @@ def pres_crear(jid):
     j = trabajo_de(jid)
     if not j or j["estado"] not in ("esperando_imagenes", "listo", "error") or not j.get("plan"):
         return jsonify({"error": "Esa presentación ya no está disponible. Pídela otra vez. 💙"})
-    modo = "sin" if request.form.get("modo") == "sin" else "con"
+    modo = "sin" if (request.form.get("modo") == "sin" or j["plan"].get("sin_imagenes")) else "con"
     estilo = request.form.get("estilo") if request.form.get("estilo") in TEMAS_PPT else j["plan"]["estilo"]
     imgs, rechazadas = {}, []
     if modo == "con":
