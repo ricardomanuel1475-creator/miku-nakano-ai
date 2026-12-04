@@ -719,6 +719,9 @@ HTML = r"""
         .pres-paso { padding: 3px 0; color: #888; font-size: 0.9rem; }
         .pres-paso.activo { color: #2a6f97; font-weight: bold; }
         .pres-paso.hecho { color: #2e8b57; }
+        .pres-paso.hecho span { font-weight: 900; }
+        .pres-pasos { display: flex; flex-direction: column; gap: 3px; }
+        .pres-paso.activo { background: #eef7fd; border-radius: 7px; padding: 5px 7px; }
         .pres-msg { margin-top: 6px; color: #666; font-size: 0.85rem; }
         .pres-resumen { margin-bottom: 8px; line-height: 1.5; }
         .pres-detalle { margin-bottom: 10px; font-size: 0.88rem; }
@@ -1323,12 +1326,19 @@ HTML = r"""
             } catch (e) { console.error(e); fin('No pude conectar con el servidor. Inténtalo otra vez. 💙'); }
         }
         function pintarProgreso(caja, d, etiqueta) {
-            const pasos = d.pasos.map(p => `<div class="pres-paso ${p.estado}"><span>${p.estado === 'hecho' ? '✔' : p.estado === 'activo' ? '⏳' : '○'}</span> <b>${escapeHtml(p.hermana)}</b> · ${escapeHtml(p.nombre)}</div>`).join('');
-            caja.innerHTML = `<div class="pres-titulo">📊 ${etiqueta}</div><div class="pres-reloj"><span class="pres-tiempo">--:--</span><small class="pres-nota"></small></div><div class="pres-barra"><i></i></div>${pasos}<div class="pres-msg">${escapeHtml(d.mensaje || '')}</div>`;
+            const pasos = d.pasos.map((p, i) => `<div class="pres-paso ${p.estado}" data-paso="${i}"><span>${p.estado === 'hecho' ? '✔' : p.estado === 'activo' ? '◉' : '○'}</span> <b>${escapeHtml(p.hermana)}</b> · ${escapeHtml(p.nombre)}</div>`).join('');
+            if (!caja.querySelector('.pres-reloj')) {
+                caja.innerHTML = `<div class="pres-titulo">📊 ${etiqueta}</div><div class="pres-reloj"><span class="pres-tiempo">--:--</span><small class="pres-nota">Tiempo estimado inicial; no se reinicia durante esta fase.</small></div><div class="pres-barra"><i></i></div><div class="pres-pasos">${pasos}</div><div class="pres-msg"></div>`;
+            } else {
+                const contenedor = caja.querySelector('.pres-pasos');
+                if (contenedor) contenedor.innerHTML = pasos;
+                const titulo = caja.querySelector('.pres-titulo'); if (titulo) titulo.textContent = '📊 ' + etiqueta;
+            }
+            const msg = caja.querySelector('.pres-msg'); if (msg) msg.textContent = d.mensaje || '';
         }
         function seguirPresentacion(id, caja, envio, chatDiv) {
             return new Promise(resolve => {
-                let fin = 0, total = 0, ultimaEta = null, reloj = null;
+                let fin = 0, total = 0, reloj = null, faseActual = null;
                 const tic = () => {
                     const t = caja.querySelector('.pres-tiempo'), b = caja.querySelector('.pres-barra i');
                     if (!t) return;
@@ -1340,13 +1350,16 @@ HTML = r"""
                     let d;
                     try { d = await (await fetch('/presentacion/estado/' + id)).json(); } catch (e) { return setTimeout(sondear, 3000); }
                     if (d.estado === 'planeando' || d.estado === 'creando') {
-                        const nuevoFin = Date.now() + d.eta * 1000;
-                        const sube = ultimaEta !== null && nuevoFin > fin + 4000;
-                        fin = nuevoFin; total = Math.max(total, d.eta, 1);
-                        if (ultimaEta === null || caja.dataset.fase !== d.estado) { caja.dataset.fase = d.estado; total = Math.max(d.eta, 1); }
+                        if (faseActual !== d.estado) {
+                            faseActual = d.estado;
+                            caja.dataset.fase = d.estado;
+                            total = Math.max(1, Number(d.eta || 1));
+                            fin = Date.now() + total * 1000;
+                            clearInterval(reloj);
+                            reloj = setInterval(tic, 500);
+                        }
                         pintarProgreso(caja, d, d.estado === 'planeando' ? 'Preparando tu presentación' : 'Creando tu PowerPoint');
-                        if (sube) caja.querySelector('.pres-nota').textContent = 'Necesito un poco más de tiempo para hacerlo bien.';
-                        ultimaEta = fin; clearInterval(reloj); reloj = setInterval(tic, 500); tic();
+                        tic();
                         chatDiv.scrollTop = chatDiv.scrollHeight;
                         return setTimeout(sondear, 1500);
                     }
@@ -3707,8 +3720,18 @@ def armar_y_revisar(plan, estilo, imgs, modo):
 # ---------- Trabajos en segundo plano ----------
 JOBS = {}
 JOBS_LOCK = threading.Lock()
-PASOS_PLAN = [("Investigar el tema", "Itsuki"), ("Armar el boceto", "Miku"), ("Redactar las diapositivas", "Ichika"), ("Preparar la lista de imágenes", "Yotsuba")]
-PASOS_ARMADO = [("Elegir colores y plantilla", "Nino"), ("Distribuir las imágenes", "Yotsuba"), ("Revisar la calidad", "Itsuki"), ("Armar el PowerPoint", "Miku")]
+PASOS_PLAN = [
+    ("Investigar el tema y contrastar información", ""),
+    ("Definir la estructura y el índice", ""),
+    ("Redactar explicaciones completas por diapositiva", ""),
+    ("Elegir recursos visuales y preparar el boceto", "")
+]
+PASOS_ARMADO = [
+    ("Aplicar la plantilla y la identidad visual", ""),
+    ("Distribuir imágenes y recursos gráficos", ""),
+    ("Revisar textos, legibilidad y composición", ""),
+    ("Generar y validar el archivo PowerPoint", "")
+]
 NUMEROS = {"cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14, "quince": 15,
            "dieciseis": 16, "diecisiete": 17, "dieciocho": 18, "diecinueve": 19, "veinte": 20}
 
@@ -3790,7 +3813,12 @@ class Presupuesto:
 PRESUPUESTO = Presupuesto()
 
 def poner_eta(job, segundos, mensaje=None):
-    job["eta_fin"] = time.time() + max(0, segundos)
+    """Fija una sola estimación por fase. Las llamadas internas no reinician el contador."""
+    if not job.get("eta_fijada"):
+        job["eta_inicio"] = time.time()
+        job["eta_duracion"] = max(1, int(segundos))
+        job["eta_fin"] = job["eta_inicio"] + job["eta_duracion"]
+        job["eta_fijada"] = True
     if mensaje is not None:
         job["mensaje"] = mensaje
 
@@ -3803,7 +3831,7 @@ def llamar_ia(job, mensajes, max_tokens, temperatura=0.5):
     for intento in range(4):
         espera = PRESUPUESTO.espera(estimado)
         if espera > 0.5:
-            poner_eta(job, job["eta_fin"] - time.time() + espera, "Espero unos segundos para no pasar el límite de la IA…")
+            job["mensaje"] = "Estoy esperando disponibilidad del servicio para continuar con la misma estimación inicial."
             time.sleep(espera)
         try:
             ini = time.time()
@@ -3815,7 +3843,7 @@ def llamar_ia(job, mensajes, max_tokens, temperatura=0.5):
             return comp.choices[0].message.content or ""
         except Exception as e:
             if getattr(e, "status_code", None) == 429 and intento < 3:
-                poner_eta(job, job["eta_fin"] - time.time() + 25, "La IA está ocupada; espero un momento…")
+                job["mensaje"] = "El servicio está ocupado; sigo trabajando sin reiniciar el temporizador."
                 PRESUPUESTO.anota(PRES_TPM)
                 time.sleep(25)
                 continue
@@ -3837,38 +3865,49 @@ Reglas:
 - Elige "estilo" entre: %(estilos)s, el que mejor combine con el tema.
 - Los títulos son cortos (máx. 7 palabras)."""
 
-CONTENIDO_PROMPT = """Eres un equipo de redactores de presentaciones. Escribe el contenido de estas diapositivas usando SOLO la información de la investigación (no inventes datos, fechas ni cifras).
-Responde SOLO con JSON: {"diapositivas":[{...},{...}]} con un objeto por diapositiva, en el mismo orden, cada uno con "n","titulo","notas" (guion de 2 o 3 frases para exponer, máx. 45 palabras) y los campos de su diseño:
-- portada / imagen_completa / seccion: "subtitulo" (frase corta)
-- agenda: "items":[{"titulo":"tema"}] (4 a 7 temas)
-- puntos_imagen: "items":[{"titulo":"2-4 palabras","texto":"idea de máx. 18 palabras"}] (3 o 4 elementos)
-- tarjetas / proceso: "items":[{"titulo":"2-4 palabras","texto":"máx. 16 palabras"}] (3 a 5 elementos)
-- cifra: "valor":"dato corto, ej. 70%%","etiqueta":"qué significa","items":[{"texto":"idea corta"}] (2 o 3)
-- comparacion: "izq":{"titulo":"..","items":["..",".."]},"der":{"titulo":"..","items":["..",".."]} (3 ideas cortas por lado)
-- linea_tiempo: "items":[{"fecha":"año o etapa","titulo":"hecho en pocas palabras"}] (3 a 6, en orden)
-- tabla: "columnas":["..",".."],"filas":[["..",".."]] (máx. 4 columnas y 5 filas, celdas de pocas palabras)
-- grafico: "tipo":"bar|pie|line","categorias":[".."],"series":[{"nombre":"..","valores":[números reales]}],"unidad":"unidad y fuente","items":[{"texto":"lo que muestra, máx. 15 palabras"}] (2 o 3)
-- cita: "texto":"frase real y breve","autor":"quién la dijo"
-- mapa: "centro":"concepto central","items":[{"titulo":"rama","hijos":["detalle corto","detalle corto"]}] (3 a 6 ramas)
-- cierre: "items":[{"titulo":"idea clave","texto":"máx. 14 palabras"}] (3 o 4), "fuentes":"fuentes principales"
-Evita párrafos largos: cada frase es corta y clara."""
+CONTENIDO_PROMPT = """Eres un investigador académico y diseñador editorial de presentaciones. Redacta contenido sustancial, correcto y útil para exponer. NO conviertas cada diapositiva en frases superficiales: cada diapositiva de desarrollo debe explicar la idea principal con información concreta, contexto, características, funcionamiento, causas, consecuencias, aplicaciones o ejemplos, según corresponda.
+Usa exclusivamente los hechos respaldados por la investigación suministrada y conocimiento general fiable; no inventes cifras, fechas, citas ni fuentes. Si la investigación no respalda una cifra, no la inventes.
+Responde SOLO con JSON: {"diapositivas":[{...},{...}]}, un objeto por diapositiva y en el mismo orden. Cada objeto debe incluir "n", "titulo", "notas" (guion para exponer de 2-4 frases, 45-75 palabras) y campos del diseño:
+- portada / imagen_completa / seccion: "subtitulo" (frase clara)
+- agenda: "items":[{"titulo":"tema"}] (todos los apartados principales)
+- puntos_imagen: "items":[{"titulo":"concepto clave","texto":"explicación sustancial de 22-35 palabras"}] (3-4 elementos)
+- tarjetas / proceso: "items":[{"titulo":"concepto","texto":"explicación de 20-32 palabras"}] (3-5 elementos)
+- cifra: usar solo dato real documentado; incluir "valor","etiqueta" y 2-3 elementos explicativos.
+- comparacion: "izq":{"titulo":"..","items":["explicación concreta","..",".."]},"der":{"titulo":"..","items":["..","..",".."]}
+- linea_tiempo: "items":[{"fecha":"año o etapa","titulo":"hecho","texto":"importancia o consecuencia"}] (3-6)
+- tabla: "columnas":["..",".."],"filas":[["..",".."]] (máx. 4 columnas y 5 filas; celdas informativas)
+- grafico: "tipo":"bar|pie|line","categorias":[".."],"series":[{"nombre":"..","valores":[números reales]}],"unidad":"unidad y fuente", "items":[{"texto":"interpretación del dato"}]
+- cita: solo cita verificable, "texto","autor" y "contexto"
+- mapa: "centro":"concepto","items":[{"titulo":"rama","hijos":["explicación concreta","detalle" ]}] (3-6 ramas)
+- cierre: "items":[{"titulo":"idea clave","texto":"conclusión concreta"}] (3-4), "fuentes":"fuentes consultadas"
+CRITERIO DE CALIDAD: en las diapositivas de desarrollo incluye 3-5 ideas explicadas; no dejes una diapositiva con solo un título y dos frases genéricas. Cada diapositiva debe aportar un dato, explicación, relación, ejemplo o aplicación distinta. Mantén texto suficiente para demostrar investigación, pero organízalo visualmente en bloques, tarjetas, procesos, comparaciones, tablas o diagramas. No rellenes con texto repetido. Incluye al menos un recurso visual estructurado en cada diapositiva de desarrollo: tarjetas, proceso, comparación, cronología, tabla, gráfico con datos verificados o mapa. Si un gráfico numérico no está respaldado, utiliza un diagrama conceptual o de proceso en su lugar. La portada, el índice y el cierre pueden ser más limpios."""
 
 def investigar(job, tema):
     textos = []
-    for q in (tema, tema + " datos cifras estadísticas", tema + " historia ejemplos importancia"):
+    consultas = (
+        tema,
+        tema + " explicación características funcionamiento",
+        tema + " aplicaciones ejemplos casos prácticos",
+        tema + " ventajas desventajas problemas soluciones",
+        tema + " datos estadísticas fuentes oficiales"
+    )
+    for q in consultas:
         try:
-            for r in DDGS().text(q, max_results=5):
-                textos.append(f"- {r.get('title', '')}: {r.get('body', '')}")
+            for r in DDGS().text(q, max_results=6):
+                titulo = (r.get('title') or '').strip()
+                cuerpo = (r.get('body') or '').strip()
+                if titulo or cuerpo:
+                    textos.append(f"- {titulo}: {cuerpo}")
         except Exception:
             continue
-        if sum(len(x) for x in textos) > 4800:
+        if sum(len(x) for x in textos) > 12000:
             break
     vistos, limpios = set(), []
     for x in textos:
         if x[:60] not in vistos:
             vistos.add(x[:60])
             limpios.append(x)
-    return "\n".join(limpios)[:4800]
+    return "\n".join(limpios)[:12000]
 
 def planear_trabajo(job):
     try:
@@ -3941,7 +3980,7 @@ def planear_trabajo(job):
         paso(job, 2, "activo")
         bloques = [plan_slides[i:i + 4] for i in range(0, len(plan_slides), 4)]
         promedio = job.get("dur_llamada", 14)
-        poner_eta(job, len(bloques) * (promedio + 3) + 8, "Redactando las diapositivas…")
+        job["mensaje"] = "Estoy desarrollando el contenido completo de cada diapositiva."
         escritas = {}
         for k, blq in enumerate(bloques):
             ini = k * 4
@@ -3962,14 +4001,14 @@ def planear_trabajo(job):
                     crudo = next((x for x in lista_d if isinstance(x, dict) and x.get("n") == ini + j + 1), None) or (lista_d[j] if j < len(lista_d) and isinstance(lista_d[j], dict) else {})
                 escritas[ini + j] = crudo
             restantes = len(bloques) - k - 1
-            poner_eta(job, restantes * (job.get("dur_llamada", promedio) + 3) + 6, "Redactando las diapositivas…")
+            job["mensaje"] = f"Contenido desarrollado: {min(len(plan_slides), ini + len(blq))} de {len(plan_slides)} diapositivas."
         # segunda oportunidad para las diapositivas que quedaron sin contenido
         vacias = [i for i, s in enumerate(plan_slides) if s["layout"] not in ("portada", "seccion")
                   and not tiene_contenido(normalizar_diapositiva(escritas.get(i, {}), {"layout": s["layout"], "titulo": s["titulo"], "imagen": None}))]
         for k in range(0, len(vacias), 2):
             grupo = vacias[k:k + 2]
             pedido = [{"n": i + 1, "layout": plan_slides[i]["layout"], "titulo": plan_slides[i]["titulo"], "resumen": plan_slides[i]["resumen"]} for i in grupo]
-            poner_eta(job, job["eta_fin"] - time.time() + 12, "Reviso las diapositivas que quedaron cortas…")
+            job["mensaje"] = "Estoy ampliando y revisando las diapositivas que necesitan más contenido."
             salida = llamar_ia(job, [{"role": "system", "content": CONTENIDO_PROMPT},
                                      {"role": "system", "content": "Tema: " + tema + "\nInvestigación:\n" + (info or "(sin internet)")},
                                      {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 2500, 0.4)
@@ -4060,7 +4099,7 @@ def guardar_imagen(archivo):
 
 def armar_trabajo(job, estilo, imgs, modo):
     try:
-        poner_eta(job, 7, "Diseñando…")
+        job["mensaje"] = "Estoy construyendo y revisando el archivo PowerPoint."
         paso(job, 0, "activo")
         time.sleep(0.4)
         paso(job, 0, "hecho")
@@ -4122,8 +4161,10 @@ def pres_planear():
             return jsonify({"error": "Hay muchas presentaciones en proceso. Inténtalo en un minuto. 💙"})
         jid = uuid.uuid4().hex[:16]
         job = {"id": jid, "uid": session["user_id"], "creado": time.time(), "estado": "planeando", "peticion": mensaje, "cantidad": cantidad_pedida(mensaje),
-               "hermana": hermana, "con_imagenes": modo_img == "con", "estilo_pedido": estilo_pedido(mensaje), "pasos": [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_PLAN], "eta_fin": time.time() + 40,
-               "mensaje": "Empezando…", "plan": None, "error": None, "archivo": None}
+               "hermana": hermana, "con_imagenes": modo_img == "con", "estilo_pedido": estilo_pedido(mensaje), "pasos": [{"nombre": n, "hermana": hermana, "estado": "espera"} for n, _ in PASOS_PLAN],
+               "eta_fin": time.time() + (95 + 22 * (cantidad_pedida(mensaje) or 10)), "eta_inicio": time.time(),
+               "eta_duracion": (95 + 22 * (cantidad_pedida(mensaje) or 10)), "eta_fijada": True,
+               "mensaje": "Voy a investigar, estructurar y redactar la presentación con cuidado.", "plan": None, "error": None, "archivo": None}
         JOBS[jid] = job
     threading.Thread(target=planear_trabajo, args=(job,), daemon=True).start()
     return jsonify({"id": jid})
@@ -4167,7 +4208,15 @@ def pres_crear(jid):
                 else:
                     rechazadas.append(im["id"])
     j["estado"] = "creando"
-    j["pasos"] = [{"nombre": n, "hermana": h, "estado": "espera"} for n, h in PASOS_ARMADO]
+    hermana_activa = j.get("hermana", "Miku")
+    j["pasos"] = [{"nombre": n, "hermana": hermana_activa, "estado": "espera"} for n, _ in PASOS_ARMADO]
+    # Una estimación fija para la fase de construcción; no se recalcula en cada consulta.
+    duracion_armado = 35 + 7 * len(j["plan"]["diapositivas"]) + 3 * len(imgs)
+    j["eta_inicio"] = time.time()
+    j["eta_duracion"] = duracion_armado
+    j["eta_fin"] = j["eta_inicio"] + duracion_armado
+    j["eta_fijada"] = True
+    j["mensaje"] = f"{hermana_activa} está aplicando el diseño, colocando los recursos visuales y revisando las diapositivas."
     j["archivo"] = None
     threading.Thread(target=armar_trabajo, args=(j, estilo, imgs, modo), daemon=True).start()
     return jsonify({"ok": True, "rechazadas": rechazadas})
