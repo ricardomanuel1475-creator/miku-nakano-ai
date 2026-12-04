@@ -2957,6 +2957,13 @@ TEMAS_PPT = {
 LAYOUTS_PPT = ["portada", "agenda", "seccion", "puntos_imagen", "tarjetas", "cifra", "comparacion", "linea_tiempo",
                "proceso", "tabla", "grafico", "cita", "imagen_completa", "mapa", "cierre"]
 LAYOUTS_CON_IMAGEN = {"portada", "puntos_imagen", "imagen_completa"}
+MARCAS_PRESENTACION = {
+    "Ichika": "Ichika Nakano IA  🌸",
+    "Nino": "Nino Nakano IA  🪷",
+    "Miku": "Miku Nakano IA  🎧",
+    "Yotsuba": "Yotsuba Nakano IA  🍀",
+    "Itsuki": "Itsuki Nakano IA  ⭐",
+}
 INTERCAMBIABLES = ["puntos_imagen", "tarjetas", "proceso"]   # comparten el mismo contenido (items)
 
 # ---------- Utilidades de texto y color ----------
@@ -3186,8 +3193,11 @@ def nueva(c, hero=False, titulo=None, pie=True):
         texto(c, MARGEN, 0.5, ANCHO_UTIL, 1.05, titulo, 32, t["texto"], True, t["ft"], ancla="medio", minimo=20, nombre="txt-titulo")
         caja(c, MARGEN + 0.08, 1.58, 0.9, 0.07, t["acento"])
     if pie and not hero:
-        texto(c, MARGEN, 7.02, 7.0, 0.3, c.titulo_pres, 10, t["suave"], nombre="txt-pie", minimo=8)
-        texto(c, 11.4, 7.02, 1.0, 0.3, f"{c.n}", 10, t["suave"], alinea="der", nombre="txt-num", minimo=8)
+        texto(c, MARGEN, 7.02, 6.8, 0.3, c.titulo_pres, 9, t["suave"], nombre="txt-pie", minimo=8)
+        texto(c, 8.9, 7.02, 0.45, 0.3, f"{c.n}", 9, t["suave"], alinea="der", nombre="txt-num", minimo=8)
+    marca = MARCAS_PRESENTACION.get(getattr(c, "hermana", "Miku"), MARCAS_PRESENTACION["Miku"])
+    color_marca = "D8DCE5" if hero else t["suave"]
+    texto(c, 9.45, 7.0, 3.45, 0.32, marca, 9, color_marca, True, "Segoe UI Emoji", alinea="der", ancla="medio", minimo=7, nombre="txt-marca")
 
 def sobre_oscuro(c):
     return "FFFFFF"
@@ -3205,7 +3215,7 @@ def d_portada(c, d):
     texto(c, MARGEN, 2.25, ancho_t, 2.3, d["titulo"], 52, "FFFFFF", True, t["ft"], ancla="medio", minimo=28, nombre="txt-titulo")
     if d.get("subtitulo"):
         texto(c, MARGEN, 4.7, ancho_t, 1.2, d["subtitulo"], 22, "DDE1E8", nombre="txt-sub", minimo=14)
-    texto(c, MARGEN, 6.7, 6, 0.4, "Creado con Quintillizas AI", 11, "C7CCD6", nombre="txt-firma", minimo=9)
+    texto(c, MARGEN, 6.7, 6, 0.4, "Presentación elaborada con apoyo de IA", 10, "C7CCD6", nombre="txt-firma", minimo=9)
 
 def d_agenda(c, d):
     t = c.t
@@ -3271,10 +3281,10 @@ def d_tarjetas(c, d):
         texto(c, x + 0.3, y + 0.25, 0.6, 0.6, f"{i + 1}", 20, contraste(col), True, alinea="centro", ancla="medio", nombre="txt-n")
         if filas == 1:
             texto(c, x + 0.25, y + 1.05, w - 0.5, 0.95, it.get("titulo", ""), 22, t["texto"], True, t["ft"], minimo=14, nombre="txt-h")
-            texto(c, x + 0.25, y + 2.0, w - 0.5, h - 2.2, it.get("texto", ""), 18, t["texto"], minimo=12, nombre="txt-t")
+            texto(c, x + 0.25, y + 1.95, w - 0.5, h - 2.12, it.get("texto", ""), 19, t["texto"], minimo=13, nombre="txt-t")
         else:
             texto(c, x + 1.05, y + 0.2, w - 1.3, 0.7, it.get("titulo", ""), 22, t["texto"], True, t["ft"], ancla="medio", minimo=13, nombre="txt-h")
-            texto(c, x + 0.3, y + 1.0, w - 0.6, h - 1.15, it.get("texto", ""), 19, t["texto"], minimo=11, nombre="txt-t")
+            texto(c, x + 0.3, y + 0.95, w - 0.6, h - 1.08, it.get("texto", ""), 18, t["texto"], minimo=11, nombre="txt-t")
 
 def d_cifra(c, d):
     t = c.t
@@ -3511,7 +3521,7 @@ DISENOS = {"portada": d_portada, "agenda": d_agenda, "seccion": d_seccion, "punt
            "grafico": d_grafico, "cita": d_cita, "imagen_completa": d_imagen_completa, "mapa": d_mapa, "cierre": d_cierre}
 
 # ---------- Normalización del contenido que escribe la IA ----------
-def lista_items(v, maximo=6, largo_t=60, largo_x=170):
+def lista_items(v, maximo=6, largo_t=72, largo_x=280):
     out = []
     for it in (v if isinstance(v, list) else []):
         if isinstance(it, dict):
@@ -3555,15 +3565,15 @@ def tiene_contenido(d):
 def normalizar_diapositiva(raw, base):
     """Une lo planeado con lo escrito y se asegura de que el contenido sirva para el diseño."""
     d = {"layout": base.get("layout", "puntos_imagen"), "titulo": corto(raw.get("titulo") or base.get("titulo") or "", 80),
-         "imagen": base.get("imagen"), "notas": corto(raw.get("notas", ""), 420), "subtitulo": corto(raw.get("subtitulo", ""), 140),
+         "imagen": base.get("imagen"), "notas": corto(raw.get("notas", ""), 900), "subtitulo": corto(raw.get("subtitulo", ""), 140),
          "items": lista_items(extraer_items(raw)), "valor": corto(raw.get("valor", ""), 9), "etiqueta": corto(raw.get("etiqueta", ""), 110),
-         "texto": corto(raw.get("texto", ""), 260), "autor": corto(raw.get("autor", ""), 80), "centro": corto(raw.get("centro", ""), 40),
+         "texto": corto(raw.get("texto", ""), 650), "autor": corto(raw.get("autor", ""), 80), "centro": corto(raw.get("centro", ""), 40),
          "fuentes": corto(raw.get("fuentes", ""), 160), "nota": corto(raw.get("nota", ""), 120), "unidad": corto(raw.get("unidad", ""), 70)}
     if d["layout"] not in DISENOS:
         d["layout"] = "puntos_imagen"
     for lado in ("izq", "der"):
         v = raw.get(lado) if isinstance(raw.get(lado), dict) else {}
-        d[lado] = {"titulo": corto(v.get("titulo", ""), 40), "items": [corto(x if not isinstance(x, dict) else x.get("texto", ""), 90) for x in (v.get("items") or []) if x][:5]}
+        d[lado] = {"titulo": corto(v.get("titulo", ""), 40), "items": [corto(x if not isinstance(x, dict) else x.get("texto", ""), 220) for x in (v.get("items") or []) if x][:5]}
     cols = [corto(x, 40) for x in raw.get("columnas", []) if x] if isinstance(raw.get("columnas"), list) else []
     d["columnas"] = cols[:5]
     d["filas"] = [[corto(x, 70) for x in f] for f in raw.get("filas", []) if isinstance(f, list)][:6] if isinstance(raw.get("filas"), list) else []
@@ -3579,7 +3589,7 @@ def normalizar_diapositiva(raw, base):
         f = frases(base["resumen"], 1)
         d["subtitulo"] = corto(f[0], 120) if f else ""
     if not tiene_contenido(d) and base.get("resumen"):      # si la IA no escribió nada, se usa lo que planeó el boceto
-        d["items"] = [{"titulo": "", "texto": corto(f, 170)} for f in frases(base["resumen"], 4)]
+        d["items"] = [{"titulo": "", "texto": corto(f, 280)} for f in frases(base["resumen"], 5)]
     return arreglar_contenido(d)
 
 def arreglar_contenido(d):
@@ -3647,7 +3657,7 @@ def variar(slides):
     return slides
 
 # ---------- Construcción y revisión ----------
-def construir_pptx(plan, estilo, imgs, modo, saltar_a_tarjetas=()):
+def construir_pptx(plan, estilo, imgs, modo, saltar_a_tarjetas=(), hermana="Miku"):
     t = TEMAS_PPT.get(estilo) or TEMAS_PPT["Profesional"]
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(ANCHO), Inches(ALTO)
@@ -3665,7 +3675,7 @@ def construir_pptx(plan, estilo, imgs, modo, saltar_a_tarjetas=()):
         except Exception:
             pass
     c = SimpleNamespace(prs=prs, t=t, imgs=imgs, modo=modo, proporcion=proporcion, titulo_pres=corto(plan["titulo"], 70), sec=0, n=0,
-                        nombres={im["id"]: im["nombre"] for im in plan.get("imagenes", [])}, recortes=[], slide=None, hero=False)
+                        nombres={im["id"]: im["nombre"] for im in plan.get("imagenes", [])}, recortes=[], slide=None, hero=False, hermana=hermana)
     for i, d in enumerate(slides):
         c.n = i + 1
         DISENOS[d["layout"]](c, d)
@@ -3704,11 +3714,11 @@ def revisar_pptx(prs):
                         problemas.append((n, f"{a[0]} y {b[0]} se encimadas"))
     return problemas
 
-def armar_y_revisar(plan, estilo, imgs, modo):
+def armar_y_revisar(plan, estilo, imgs, modo, hermana="Miku"):
     """Construye el archivo, lo revisa y corrige las diapositivas con problemas (hasta 2 pasadas)."""
     cambiar, informe = set(), []
     for _ in range(3):
-        datos, prs = construir_pptx(plan, estilo, imgs, modo, cambiar)
+        datos, prs = construir_pptx(plan, estilo, imgs, modo, cambiar, hermana)
         malas = revisar_pptx(prs)
         informe = malas
         nuevos = {n - 1 for n, _ in malas} - cambiar
@@ -3812,6 +3822,17 @@ class Presupuesto:
 
 PRESUPUESTO = Presupuesto()
 
+def estimar_tiempo_plan(cantidad, peticion):
+    """Estimación conservadora única según extensión y complejidad solicitada."""
+    n = cantidad or 10
+    t = sin_tildes(peticion).lower()
+    extra = 75 if any(k in t for k in ("investigacion", "comparacion", "analisis", "impacto", "historia", "cientifico", "estadistica")) else 35
+    return int(105 + 24 * n + 22 * math.ceil(n / 4) + extra)
+
+def estimar_tiempo_armado(diapos, imagenes):
+    """Una estimación fija para maquetar, renderizar y validar todas las diapositivas."""
+    return int(55 + 11 * diapos + 5 * imagenes)
+
 def poner_eta(job, segundos, mensaje=None):
     """Fija una sola estimación por fase. Las llamadas internas no reinician el contador."""
     if not job.get("eta_fijada"):
@@ -3854,10 +3875,14 @@ ESQUEMA_PROMPT = """Eres un equipo profesional de diseñadores de presentaciones
 Responde SOLO con JSON válido, sin texto extra:
 {"titulo":"título atractivo (máx. 8 palabras)","subtitulo":"frase corta","estilo":"%(estilos)s",
  "imagenes":[{"id":1,"nombre":"búsqueda concreta para Google Imágenes","descripcion":"qué debe mostrar la imagen","orientacion":"horizontal|vertical"}],
- "diapositivas":[{"n":1,"layout":"portada","titulo":"...","resumen":"qué va en la diapositiva","imagen":1}]}
+ "diapositivas":[{"n":1,"layout":"portada","titulo":"...","resumen":"qué va en la diapositiva, con detalles suficientes","imagen":1}]}
 Diseños disponibles (layout): portada, agenda, seccion, puntos_imagen, tarjetas, cifra, comparacion, linea_tiempo, proceso, tabla, grafico, cita, imagen_completa, mapa, cierre.
 Reglas:
 - La primera es "portada" y la última "cierre". %(cantidad)s
+- Incluye EXACTAMENTE UNA diapositiva "agenda", inmediatamente después de la portada. La agenda enumera los apartados reales de la presentación, no repite la portada ni el cierre.
+- No uses "agenda" en ninguna otra diapositiva. No uses "seccion" como separador vacío. Las diapositivas entre agenda y cierre son desarrollo y deben explicar contenido.
+- Para un tema académico normal, planifica al menos 5 diapositivas de desarrollo si el usuario no indicó cantidad. No crees diapositivas de relleno ni repitas ideas.
+- Cada resumen de diapositiva de desarrollo debe describir 3-5 ideas concretas y ocupar aproximadamente 55-90 palabras. %(cantidad)s
 - Varía los diseños: no repitas el mismo dos veces seguidas y no uses "puntos_imagen" más de la mitad de las veces.
 - Usa "grafico", "tabla" o "cifra" SOLO si la información de internet trae cifras reales para ellos. Nunca inventes datos.
 - "linea_tiempo" solo si hay fechas o etapas ordenadas; "proceso" para pasos; "comparacion" para dos cosas opuestas; "mapa" para un concepto con 3 a 6 partes.
@@ -3870,17 +3895,17 @@ Usa exclusivamente los hechos respaldados por la investigación suministrada y c
 Responde SOLO con JSON: {"diapositivas":[{...},{...}]}, un objeto por diapositiva y en el mismo orden. Cada objeto debe incluir "n", "titulo", "notas" (guion para exponer de 2-4 frases, 45-75 palabras) y campos del diseño:
 - portada / imagen_completa / seccion: "subtitulo" (frase clara)
 - agenda: "items":[{"titulo":"tema"}] (todos los apartados principales)
-- puntos_imagen: "items":[{"titulo":"concepto clave","texto":"explicación sustancial de 22-35 palabras"}] (3-4 elementos)
-- tarjetas / proceso: "items":[{"titulo":"concepto","texto":"explicación de 20-32 palabras"}] (3-5 elementos)
+- puntos_imagen: "items":[{"titulo":"concepto clave","texto":"explicación sustancial de 35-50 palabras"}] (3-4 elementos)
+- tarjetas / proceso: "items":[{"titulo":"concepto","texto":"explicación de 35-50 palabras con qué es, cómo funciona y por qué importa"}] (3-5 elementos)
 - cifra: usar solo dato real documentado; incluir "valor","etiqueta" y 2-3 elementos explicativos.
-- comparacion: "izq":{"titulo":"..","items":["explicación concreta","..",".."]},"der":{"titulo":"..","items":["..","..",".."]}
+- comparacion: "izq":{"titulo":"..","items":["explicación concreta de 25-40 palabras","..",".."]},"der":{"titulo":"..","items":["explicación concreta de 25-40 palabras","..",".."]}
 - linea_tiempo: "items":[{"fecha":"año o etapa","titulo":"hecho","texto":"importancia o consecuencia"}] (3-6)
 - tabla: "columnas":["..",".."],"filas":[["..",".."]] (máx. 4 columnas y 5 filas; celdas informativas)
 - grafico: "tipo":"bar|pie|line","categorias":[".."],"series":[{"nombre":"..","valores":[números reales]}],"unidad":"unidad y fuente", "items":[{"texto":"interpretación del dato"}]
 - cita: solo cita verificable, "texto","autor" y "contexto"
 - mapa: "centro":"concepto","items":[{"titulo":"rama","hijos":["explicación concreta","detalle" ]}] (3-6 ramas)
 - cierre: "items":[{"titulo":"idea clave","texto":"conclusión concreta"}] (3-4), "fuentes":"fuentes consultadas"
-CRITERIO DE CALIDAD: en las diapositivas de desarrollo incluye 3-5 ideas explicadas; no dejes una diapositiva con solo un título y dos frases genéricas. Cada diapositiva debe aportar un dato, explicación, relación, ejemplo o aplicación distinta. Mantén texto suficiente para demostrar investigación, pero organízalo visualmente en bloques, tarjetas, procesos, comparaciones, tablas o diagramas. No rellenes con texto repetido. Incluye al menos un recurso visual estructurado en cada diapositiva de desarrollo: tarjetas, proceso, comparación, cronología, tabla, gráfico con datos verificados o mapa. Si un gráfico numérico no está respaldado, utiliza un diagrama conceptual o de proceso en su lugar. La portada, el índice y el cierre pueden ser más limpios."""
+CRITERIO DE CALIDAD OBLIGATORIO: cada diapositiva de desarrollo debe tener 3-5 ideas sustanciales, con 35-50 palabras por idea cuando el diseño lo permita. Explica mecanismos, causas, consecuencias, criterios técnicos, ejemplos concretos, aplicaciones y limitaciones. Evita definiciones obvias o frases como "es importante porque ayuda" sin explicar cómo y por qué. No repitas información entre diapositivas. Usa el espacio de forma equilibrada: no dejes grandes zonas vacías, no pongas solo tres frases en tarjetas pequeñas y no reduzcas el contenido a palabras sueltas. Cada diapositiva de desarrollo debe incluir un elemento visual explicativo (diagrama, proceso, comparación, tabla, cronología, mapa conceptual o gráfico con cifras verificadas). No inventes estadísticas: si no hay datos fiables, usa un diagrama conceptual. El índice solo enumera los apartados; no lo conviertas en otra diapositiva de contenido. La portada, el único índice y el cierre pueden ser más limpios."""
 
 def investigar(job, tema):
     textos = []
@@ -3889,7 +3914,8 @@ def investigar(job, tema):
         tema + " explicación características funcionamiento",
         tema + " aplicaciones ejemplos casos prácticos",
         tema + " ventajas desventajas problemas soluciones",
-        tema + " datos estadísticas fuentes oficiales"
+        tema + " datos estadísticas fuentes oficiales",
+        tema + " fuente oficial universidad organismo técnico investigación"
     )
     for q in consultas:
         try:
@@ -3949,8 +3975,10 @@ def planear_trabajo(job):
         if not esquema or not isinstance(esquema.get("diapositivas"), list) or len(esquema["diapositivas"]) < 2:
             raise ValueError("La IA no devolvió un boceto válido.")
         base = esquema["diapositivas"][:MAX_DIAPOSITIVAS]
-        if n_pedido:
-            base = ajustar_cantidad(base, n_pedido)
+        if n_pedido and len(base) > n_pedido:
+            base = base[:n_pedido]
+        if n_pedido and len(base) < n_pedido:
+            raise ValueError(f"La IA no pudo desarrollar las {n_pedido} diapositivas solicitadas. No generaré una presentación rellenada con páginas repetidas.")
         paso(job, 1, "hecho")
         # imágenes: cada una en una sola diapositiva que admita imagen
         imagenes_in = {}
@@ -3965,17 +3993,22 @@ def planear_trabajo(job):
                 iid = None
             if i == 0:
                 lay = "portada"
+            elif i == 1 and len(base) >= 4:
+                lay = "agenda"
             elif i == len(base) - 1:
                 lay = "cierre"
-            elif lay == "portada" or lay == "cierre":
+            elif lay in ("portada", "cierre", "agenda", "seccion"):
                 lay = "tarjetas"
             if not job["con_imagenes"] and lay in ("puntos_imagen", "imagen_completa"):
                 lay = "tarjetas"
             if iid is not None and lay not in LAYOUTS_CON_IMAGEN:
-                lay = "puntos_imagen"
+                if lay == "agenda":
+                    iid = None
+                else:
+                    lay = "puntos_imagen"
             if iid is not None:
                 usadas[iid] = i + 1
-            plan_slides.append({"layout": lay, "titulo": corto(b.get("titulo", ""), 80), "resumen": corto(b.get("resumen", ""), 220), "imagen_orig": iid})
+            plan_slides.append({"layout": lay, "titulo": corto(b.get("titulo", ""), 80), "resumen": corto(b.get("resumen", ""), 520), "imagen_orig": iid})
         # contenido por bloques para no pasar el límite de tokens
         paso(job, 2, "activo")
         bloques = [plan_slides[i:i + 4] for i in range(0, len(plan_slides), 4)]
@@ -4003,15 +4036,21 @@ def planear_trabajo(job):
             restantes = len(bloques) - k - 1
             job["mensaje"] = f"Contenido desarrollado: {min(len(plan_slides), ini + len(blq))} de {len(plan_slides)} diapositivas."
         # segunda oportunidad para las diapositivas que quedaron sin contenido
-        vacias = [i for i, s in enumerate(plan_slides) if s["layout"] not in ("portada", "seccion")
-                  and not tiene_contenido(normalizar_diapositiva(escritas.get(i, {}), {"layout": s["layout"], "titulo": s["titulo"], "imagen": None}))]
+        vacias = []
+        for i, s in enumerate(plan_slides):
+            if s["layout"] in ("portada", "cierre", "agenda"):
+                continue
+            prueba = normalizar_diapositiva(escritas.get(i, {}), {"layout": s["layout"], "titulo": s["titulo"], "imagen": None, "resumen": s["resumen"]})
+            palabras = sum(len((it.get("texto") or it.get("titulo") or "").split()) for it in prueba["items"])
+            if not tiene_contenido(prueba) or len(prueba["items"]) < 3 or palabras < 75:
+                vacias.append(i)
         for k in range(0, len(vacias), 2):
             grupo = vacias[k:k + 2]
             pedido = [{"n": i + 1, "layout": plan_slides[i]["layout"], "titulo": plan_slides[i]["titulo"], "resumen": plan_slides[i]["resumen"]} for i in grupo]
             job["mensaje"] = "Estoy ampliando y revisando las diapositivas que necesitan más contenido."
             salida = llamar_ia(job, [{"role": "system", "content": CONTENIDO_PROMPT},
                                      {"role": "system", "content": "Tema: " + tema + "\nInvestigación:\n" + (info or "(sin internet)")},
-                                     {"role": "user", "content": json.dumps(pedido, ensure_ascii=False)}], 2500, 0.4)
+                                     {"role": "user", "content": json.dumps(pedido, ensure_ascii=False) + "\nReescribe cada diapositiva con 3-5 ideas sustanciales, sin repetir, 35-50 palabras por idea cuando el diseño lo permita."}], 3200, 0.4)
             data = json_de(salida)
             if data and isinstance(data.get("diapositivas"), list):
                 for j, i in enumerate(grupo):
@@ -4030,7 +4069,31 @@ def planear_trabajo(job):
             final.append(d)
         if len(final) < 2:
             raise ValueError("No se pudo redactar el contenido.")
+        for num, diap in enumerate(final[1:-1], start=2):
+            if num == 2 or diap.get("layout") == "agenda":
+                continue
+            if diap.get("layout") in ("tarjetas", "proceso", "mapa", "puntos_imagen"):
+                palabras = sum(len((it.get("texto") or it.get("titulo") or "").split()) for it in diap.get("items", []))
+                if len(diap.get("items", [])) < 3 or palabras < 75:
+                    raise ValueError(f"La diapositiva {num} no alcanzó el contenido mínimo de calidad. Se detuvo la entrega para evitar una página vacía o superficial.")
+            elif not tiene_contenido(diap):
+                raise ValueError(f"La diapositiva {num} quedó sin contenido suficiente. Se detuvo la entrega para evitar una página vacía.")
         final[0]["layout"] = "portada"
+        # Solo existe un índice, construido desde los títulos reales del desarrollo.
+        indices = [i for i, d in enumerate(final) if d.get("layout") == "agenda"]
+        if len(final) >= 4:
+            agenda_idx = 1
+            apartados = [d for d in final[2:-1] if d.get("titulo")]
+            final[agenda_idx]["layout"] = "agenda"
+            final[agenda_idx]["titulo"] = "Contenido"
+            final[agenda_idx]["items"] = [{"titulo": corto(d["titulo"], 58), "texto": ""} for d in apartados[:7]]
+            for i, d in enumerate(final):
+                if i not in (0, agenda_idx, len(final) - 1) and d.get("layout") in ("agenda", "seccion", "portada", "cierre"):
+                    d["layout"] = "tarjetas" if len(d.get("items", [])) >= 2 else "puntos_imagen"
+        else:
+            for i in indices:
+                if i != 1:
+                    final[i]["layout"] = "tarjetas"
         if final[-1]["layout"] == "cierre" and not final[-1]["items"]:     # el cierre siempre repasa las ideas principales
             previos = [d for d in final[1:-1] if d["layout"] not in ("seccion", "agenda")][:4]
             final[-1]["items"] = [{"titulo": corto(d["titulo"], 40), "texto": ""} for d in previos] or [{"titulo": "Gracias por su atención", "texto": ""}]
@@ -4107,7 +4170,7 @@ def armar_trabajo(job, estilo, imgs, modo):
         time.sleep(0.4)
         paso(job, 1, "hecho")
         paso(job, 2, "activo")
-        datos, problemas, corregidas = armar_y_revisar(job["plan"], estilo, imgs, modo)
+        datos, problemas, corregidas = armar_y_revisar(job["plan"], estilo, imgs, modo, job.get("hermana", "Miku"))
         paso(job, 2, "hecho")
         paso(job, 3, "activo")
         job["archivo"] = datos
@@ -4162,8 +4225,8 @@ def pres_planear():
         jid = uuid.uuid4().hex[:16]
         job = {"id": jid, "uid": session["user_id"], "creado": time.time(), "estado": "planeando", "peticion": mensaje, "cantidad": cantidad_pedida(mensaje),
                "hermana": hermana, "con_imagenes": modo_img == "con", "estilo_pedido": estilo_pedido(mensaje), "pasos": [{"nombre": n, "hermana": hermana, "estado": "espera"} for n, _ in PASOS_PLAN],
-               "eta_fin": time.time() + (95 + 22 * (cantidad_pedida(mensaje) or 10)), "eta_inicio": time.time(),
-               "eta_duracion": (95 + 22 * (cantidad_pedida(mensaje) or 10)), "eta_fijada": True,
+               "eta_fin": time.time() + estimar_tiempo_plan(cantidad_pedida(mensaje), mensaje), "eta_inicio": time.time(),
+               "eta_duracion": estimar_tiempo_plan(cantidad_pedida(mensaje), mensaje), "eta_fijada": True,
                "mensaje": "Voy a investigar, estructurar y redactar la presentación con cuidado.", "plan": None, "error": None, "archivo": None}
         JOBS[jid] = job
     threading.Thread(target=planear_trabajo, args=(job,), daemon=True).start()
@@ -4211,7 +4274,7 @@ def pres_crear(jid):
     hermana_activa = j.get("hermana", "Miku")
     j["pasos"] = [{"nombre": n, "hermana": hermana_activa, "estado": "espera"} for n, _ in PASOS_ARMADO]
     # Una estimación fija para la fase de construcción; no se recalcula en cada consulta.
-    duracion_armado = 35 + 7 * len(j["plan"]["diapositivas"]) + 3 * len(imgs)
+    duracion_armado = estimar_tiempo_armado(len(j["plan"]["diapositivas"]), len(imgs))
     j["eta_inicio"] = time.time()
     j["eta_duracion"] = duracion_armado
     j["eta_fin"] = j["eta_inicio"] + duracion_armado
