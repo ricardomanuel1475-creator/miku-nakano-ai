@@ -863,20 +863,7 @@ HTML = r"""
                 <button class="menu-btn" onclick="toggleMenu()">☰</button>
                 <span style="margin-left: 10px;">💬 Conversación con <span id="header-name">Miku</span></span>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                {% if is_admin %}
-                <a href="/admin" style="text-decoration: none; font-size: 1.2rem; background: #e0f0ff; padding: 8px; border-radius: 50%; border: 1px solid #4aa3df; position: relative;" title="Panel de Administrador">
-                    🛠️
-                    {% if reportes_nuevos > 0 %}
-                    <span style="position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; padding: 2px 6px; font-size: 0.7rem; font-weight: bold;">{{ reportes_nuevos }}</span>
-                    {% endif %}
-                </a>
-                {% endif %}
-                <button class="switch-btn" onclick="abrirModalReporte()" style="background: #fff0f5; border-color: #ffb6c1; color: #d63384;">⚠️ Reportar</button>
-                <button class="switch-btn" onclick="abrirModal()">Cambiar Hermana</button>
-                <span class="user-info">{{ user_name }}</span>
-                <a href="/logout" class="logout-btn" title="Cerrar sesión / Cambiar cuenta">🚪 Cambiar cuenta</a>
-            </div>
+            <div>__NGBAR__</div>
         </div>
         <div id="chat">
             <div class="mensaje mensaje-miku"><b>Miku:</b> ¡Hola! 💙 Me alegra mucho que estés aquí. ¿En qué te puedo ayudar hoy? Puedo ayudarte con matemáticas, física, química, inglés, historia o cualquier tema de colegio y universidad.</div>
@@ -1902,7 +1889,7 @@ HTML_SELECTOR = r"""
         .intro{margin:auto auto 35px;text-align:center;padding-top:40px}
         .intro h1{font-size:clamp(2rem,5vw,3.25rem);letter-spacing:.04em;font-weight:700;text-shadow:0 0 24px rgba(157,203,255,.35)}
         .intro p{margin-top:12px;font-size:clamp(.95rem,2vw,1.12rem);color:#c9d9ef;letter-spacing:.04em}
-        .spaces{width:min(100%,1050px);margin:0 auto auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2.5vw,26px)}
+        .spaces{width:min(100%,720px);margin:0 auto auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2.5vw,26px)}
         .space-card{position:relative;overflow:hidden;min-height:205px;padding:25px 15px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:17px;text-align:center;text-decoration:none;color:#f7faff;border:1px solid rgba(215,232,255,.65);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.012));backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 35px rgba(0,0,0,.16);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
         .space-card:hover{transform:translateY(-8px) scale(1.015);border-color:#fff;box-shadow:0 0 22px rgba(159,205,255,.18);background:rgba(255,255,255,.035)}
         .space-card:focus-visible,.profile-button:focus-visible{outline:3px solid #a9d5ff;outline-offset:4px}
@@ -1933,7 +1920,7 @@ HTML_SELECTOR = r"""
                 </button>
                 <div class="profile-menu" id="profileMenu">
                     <strong>{{ user_name }}</strong><small>{{ user_email }}</small>
-                    <a href="/perfil">Mi perfil y avatar</a><a href="/logout">Cerrar sesión</a>
+                    <a href="/perfil">Mi perfil</a><a href="/logout">Cerrar sesión</a>
                 </div>
             </div>
         </header>
@@ -1946,17 +1933,13 @@ HTML_SELECTOR = r"""
                 <span class="space-icon"><svg viewBox="0 0 48 48"><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.6 10.6l3.6 3.6M33.8 33.8l3.6 3.6M37.4 10.6l-3.6 3.6M14.2 33.8l-3.6 3.6"/><path d="M24 14a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"/><path d="M20 22h8M20 26h5"/></svg></span>
                 <h2>NAKANO AI</h2>
             </a>
-            <a class="space-card" href="/quiz-arena" aria-label="Entrar a Quiz Arena">
-                <span class="space-icon"><svg viewBox="0 0 48 48"><path d="m24 5 5.2 10.6L41 17.3l-8.5 8.3 2 11.8L24 31.8l-10.5 5.6 2-11.8L7 17.3l11.8-1.7L24 5Z"/><path d="M17 39h14M20 34v5M28 34v5"/></svg></span>
-                <h2>QUIZ ARENA</h2>
-            </a>
             <a class="space-card" href="/nakano-academy" aria-label="Entrar a Nakano Academy">
                 <span class="space-icon"><svg viewBox="0 0 48 48"><path d="m4 17 20-10 20 10-20 10L4 17Z"/><path d="M12 22v11c7 6 17 6 24 0V22M44 18v13"/><path d="M18 39h12"/></svg></span>
                 <h2>NAKANO ACADEMY</h2>
             </a>
         </nav>
-        <a class="profile-footer" href="/perfil" id="profileFooter"><span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span><span>Mi perfil y cuenta</span></a>
-        <div class="hint">Elige uno de los tres espacios para continuar</div>
+        <a class="profile-footer" href="/perfil" id="profileFooter"><span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span><span>Mi perfil</span></a>
+        <div class="hint">Elige uno de los dos espacios para continuar</div>
     </main>
     <script>
         (() => {
@@ -2460,18 +2443,6 @@ def selector():
     avatar_url = user.get('picture', '')
     return render_template_string(HTML_SELECTOR, user_name=user_name, user_email=user_email, avatar_url=avatar_url)
 
-@app.route('/quiz-arena-old')
-def quiz_arena_pendiente():
-    if 'user' not in session:
-        return redirect(url_for('login'))
-    return render_template_string('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Arena</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#071426;color:#fff;font-family:Arial;text-align:center"><main><h1>QUIZ ARENA</h1><p>Este espacio todavía no está integrado en el código que enviaste.</p><a href="/selector" style="color:#b9dcff">Volver a seleccionar espacio</a></main></body></html>')
-
-@app.route('/nakano-academy-old')
-def nakano_academy_pendiente():
-    if 'user' not in session:
-        return redirect(url_for('login'))
-    return render_template_string('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nakano Academy</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#071426;color:#fff;font-family:Arial;text-align:center"><main><h1>NAKANO ACADEMY</h1><p>Este espacio todavía no está integrado en el código que enviaste.</p><a href="/selector" style="color:#b9dcff">Volver a seleccionar espacio</a></main></body></html>')
-
 @app.route('/nakano-ai')
 def index():
     if 'user' not in session:
@@ -2514,13 +2485,26 @@ def index():
                 </script>
             </div></body></html>
             """, 503
-    user_name = str(session['user'].get('name', 'Usuario'))
-    is_admin = (session.get('user_id') == ADMIN_EMAIL)
-    reportes_nuevos = len([r for r in REPORTES_USUARIOS if not r.get('leido')])
-    csrf_token = generate_csrf()
-    settings_ai = """<div id="nakano-ai-gear" style="position:fixed;right:18px;top:16px;z-index:99999"><button id="nakanoAiGearBtn" title="Configuración" style="width:44px;height:44px;border-radius:50%;font-size:22px;background:#17385d;color:white;border:1px solid #8dbce9;cursor:pointer">⚙️</button><div id="nakanoAiGearMenu" style="display:none;position:absolute;right:0;top:50px;width:205px;padding:12px;background:#0b1e35;border:1px solid #6688ad;border-radius:13px"><a style="display:block;color:white;padding:8px" href="/selector">Cambiar perfil</a><a style="display:block;color:white;padding:8px" href="/configuracion">Configuración y reportes</a><button onclick="document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')">☀️ Modo claro</button><button onclick="document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')">🌙 Modo oscuro</button></div></div><script>(()=>{let b=document.getElementById('nakanoAiGearBtn'),m=document.getElementById('nakanoAiGearMenu');b.onclick=()=>m.style.display=m.style.display==='block'?'none':'block';let t=localStorage.getItem('nakanoTheme');if(t)document.documentElement.dataset.theme=t})();</script>"""
-    html_con_configuracion = HTML.replace('</body>', settings_ai + '</body>')
-    return render_template_string(html_con_configuracion, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
+    try:
+        _u = session.get('user')
+        user_name = str(_u.get('name') or _u.get('email') or 'Usuario') if isinstance(_u, dict) else str(_u or 'Usuario')
+        if not session.get('user_id') and isinstance(_u, dict):
+            session['user_id'] = _u.get('email')
+        is_admin = (session.get('user_id') == ADMIN_EMAIL)
+        reportes_nuevos = len([r for r in REPORTES_USUARIOS if not r.get('leido')])
+        csrf_token = generate_csrf()
+        _barra = ng_topbar('ai')
+    except Exception:
+        import traceback; traceback.print_exc()
+        session.clear()
+        return redirect(url_for('login'))
+    try:
+        html_ai = HTML.replace('__NGBAR__', _barra).replace('</body>', NG_AI_DARK + '</body>')
+        return render_template_string(html_ai, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
+    except Exception as _e:
+        import traceback; traceback.print_exc()
+        return ('<meta charset="utf-8"><body style="font-family:Arial;padding:30px"><h2>No pude abrir Nakano AI</h2>'
+                '<p>Detalle técnico: ' + escape(repr(_e)[:300]) + '</p><p><a href="/selector">← Volver al selector</a></p></body>'), 500
 
 @app.route('/login')
 def login():
@@ -4495,11 +4479,12 @@ def ratelimit_handler(e):
         return "Demasiadas peticiones. Espera un momento.", 429
 
 # ==========================================
-# NAKANO GENESIS: PERFIL, MONEDAS, QUIZ ARENA Y ACADEMY
-# Persistencia local SQLite. No requiere APIs de pago.
+# NAKANO: PERFIL Y NAKANO ACADEMY (solo exámenes)
+# Persistencia SQLite. En Render gratis el disco se borra al redeplegar (el historial se reinicia).
 # ==========================================
 import sqlite3
 from uuid import uuid4
+import random as _rnd
 
 NAKANO_DB = os.environ.get('NAKANO_DB', 'nakano_genesis.db')
 
@@ -4511,45 +4496,116 @@ def ng_db():
 def ng_init_db():
     with ng_db() as con:
         con.executescript('''
-        CREATE TABLE IF NOT EXISTS ng_profiles(uid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0, hair TEXT NOT NULL DEFAULT 'hair1', skin TEXT NOT NULL DEFAULT 'skin1', outfit TEXT NOT NULL DEFAULT 'outfit1', accessory TEXT NOT NULL DEFAULT 'none', emote TEXT NOT NULL DEFAULT 'wave', inventory TEXT NOT NULL DEFAULT '["hair1","skin1","outfit1","none","wave"]');
-        CREATE TABLE IF NOT EXISTS ng_items(id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, price INTEGER NOT NULL, value TEXT NOT NULL, emoji TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS ng_courses(id TEXT PRIMARY KEY, uid TEXT NOT NULL, subject TEXT NOT NULL, days INTEGER NOT NULL, created REAL NOT NULL, progress INTEGER NOT NULL DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS ng_rooms(code TEXT PRIMARY KEY, host TEXT NOT NULL, title TEXT NOT NULL, questions TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting', created REAL NOT NULL, current INTEGER NOT NULL DEFAULT 0, tie_round INTEGER NOT NULL DEFAULT 0);
-        CREATE TABLE IF NOT EXISTS ng_players(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, uid TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0, answers TEXT NOT NULL DEFAULT '[]', joined REAL NOT NULL, UNIQUE(code,uid));
+        CREATE TABLE IF NOT EXISTS ng_exams(id TEXT PRIMARY KEY, uid TEXT NOT NULL, subject TEXT NOT NULL, topic TEXT NOT NULL, days INTEGER NOT NULL DEFAULT 1, secs INTEGER NOT NULL DEFAULT 60, qs TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', score INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL, finished REAL, detail TEXT);
         ''')
-        items = [
-          ('hair2','Cabello castaño','hair',35,'hair2','💇'),('hair3','Cabello azul','hair',55,'hair3','💙'),('hair4','Cabello rosa','hair',55,'hair4','🌸'),
-          ('outfit2','Sudadera azul','outfit',35,'outfit2','🧥'),('outfit3','Conjunto rosa','outfit',45,'outfit3','👚'),('outfit4','Conjunto verde','outfit',45,'outfit4','👕'),('outfit5','Conjunto amarillo','outfit',55,'outfit5','🌼'),
-          ('acc1','Lentes','accessory',25,'glasses','👓'),('acc2','Lazo','accessory',30,'bow','🎀'),('acc3','Broche estrella','accessory',20,'star','⭐'),
-          ('emote2','Victoria alegre','emote',45,'cheer','🙌'),('emote3','Saludo especial','emote',35,'wave','👋'),('emote4','Celebración','emote',65,'jump','✨')]
-        con.executemany('INSERT OR IGNORE INTO ng_items VALUES(?,?,?,?,?,?)', items)
 ng_init_db()
 
 def ng_uid():
     return str(session.get('user_id') or '')
 
-def ng_profile(uid=None):
-    uid = uid or ng_uid()
-    with ng_db() as con:
-        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)',(uid,))
-        row = con.execute('SELECT * FROM ng_profiles WHERE uid=?',(uid,)).fetchone()
-        return dict(row)
-
-def ng_award(uid, amount, reason='actividad'):
-    with ng_db() as con:
-        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)',(uid,))
-        con.execute('UPDATE ng_profiles SET coins=coins+? WHERE uid=?',(int(amount),uid))
+def ng_safe(t):
+    """Texto seguro para meter dentro de plantillas Jinja."""
+    return escape(str(t)).replace('{', '&#123;').replace('}', '&#125;')
 
 NG_BASE = '''<style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17345a,#071426 65%);color:#f3f7ff;font-family:Segoe UI,Arial,sans-serif;min-height:100vh}a{color:#b9dcff}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #8dbce9;background:#17385d;color:white;border-radius:10px;padding:10px 14px}button:hover{background:#24517e}.wrap{max-width:1050px;margin:auto;padding:24px 16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.panel{border:1px solid #6688ad;background:#0b1e35dd;border-radius:17px;padding:18px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.muted{color:#b8cbe1}.coin{color:#ffd76b}.avatar-big{width:150px;height:170px;border:1px solid #8eb6df;border-radius:22px;background:linear-gradient(#243f60,#0b1d32);display:grid;place-items:center;font-size:70px;margin:auto}.item{border:1px solid #496887;border-radius:13px;padding:12px}.item h3{margin:7px 0}.item button{width:100%;margin-top:8px}input,select,textarea{background:#07182b;color:white;border:1px solid #597999;border-radius:9px;padding:10px;width:100%;margin:5px 0}textarea{min-height:90px} .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.pill{border:1px solid #6487a8;padding:6px 10px;border-radius:20px}.hidden{display:none}@media(max-width:600px){.wrap{padding:15px 12px}.panel{padding:14px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17345a,#071426 65%);color:#f3f7ff;font-family:Segoe UI,Arial,sans-serif;min-height:100vh}a{color:#b9dcff}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #8dbce9;background:#17385d;color:white;border-radius:10px;padding:10px 14px}button:hover{background:#24517e}button:disabled{opacity:.6;cursor:wait}
+.wrap{max-width:1050px;margin:0 auto;padding:18px 18px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}.top h2{margin:0}
+.panel{background:#0e2440cc;border:1px solid #3d6491;border-radius:16px;padding:20px;margin:0 0 18px}
+.panel h2,.panel h3{margin-top:0}
+.item{border:1px solid #3d6491;border-radius:12px;padding:14px;margin:10px 0;background:#0a1c33}.item h3{margin:0 0 6px;font-size:1rem}
+.muted{color:#a9bfd9}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row label{flex:1;min-width:150px}
+label{display:block;margin:8px 0;font-size:.92rem;color:#cfe0f5}
+input,select,textarea{width:100%;margin-top:4px;padding:10px;border-radius:10px;border:1px solid #4d79a8;background:#081a30;color:#fff}input[type=checkbox]{width:auto;margin-right:8px}
+.pill{display:inline-block;padding:6px 12px;border:1px solid #6b93bf;border-radius:999px;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stat{border:1px solid #3d6491;border-radius:12px;padding:12px;text-align:center;background:#0a1c33}.stat b{display:block;font-size:1.6rem}
+.bar{height:8px;border-radius:6px;background:#1b3552;overflow:hidden}.bar i{display:block;height:100%;background:#4aa3df}
+@media(max-width:600px){.wrap{padding:12px 12px 50px}}
+</style>'''
+
+NG_BAR_CSS = '''<style>
+.ngbar{display:flex;justify-content:flex-end;align-items:center;gap:10px;position:relative;z-index:50}
+.ngbar .ng-gear{width:42px;height:42px;border-radius:50%;border:1px solid #aac9e8;background:#102844;color:#fff;font-size:21px;cursor:pointer;padding:0;display:grid;place-items:center}
+.ngbar .ng-prof{display:flex;align-items:center;gap:9px;padding:5px 12px 5px 5px;border:1px solid rgba(204,226,255,.55);border-radius:999px;background:transparent;color:inherit;cursor:pointer}
+.ngbar .ng-av{width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:1px solid rgba(218,235,255,.8);background:rgba(255,255,255,.1);font-weight:800;color:inherit;flex:none}
+.ngbar .ng-av img{width:100%;height:100%;object-fit:cover}
+.ngbar .ng-name{font-size:.88rem;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngbar .ng-menu{display:none;position:absolute;right:0;top:50px;width:236px;padding:12px;border:1px solid rgba(204,226,255,.4);border-radius:14px;background:rgba(5,17,34,.97);box-shadow:0 14px 36px rgba(0,0,0,.4);color:#fff;text-align:left}
+.ngbar .ng-menu.open{display:block}
+.ngbar .ng-menu a,.ngbar .ng-menu button.ng-it{display:block;width:100%;text-align:left;text-decoration:none;color:#fff;background:transparent;padding:9px 10px;border:1px solid rgba(204,226,255,.25);border-radius:9px;margin-top:6px;font-size:.88rem;cursor:pointer}
+.ngbar .ng-menu a:hover,.ngbar .ng-menu button.ng-it:hover{background:rgba(255,255,255,.1)}
+.ngbar .ng-menu small{display:block;color:#b9cbe3;overflow-wrap:anywhere;margin-bottom:6px}
+.ngbar .ng-menu .ng-sep{height:1px;background:rgba(204,226,255,.2);margin:8px 0 2px}
+.ngbar .ng-badge{background:#e53935;color:#fff;border-radius:10px;padding:1px 7px;font-size:.72rem;margin-left:6px}
+@media(max-width:520px){.ngbar .ng-name{display:none}.ngbar .ng-prof{padding:4px}}
+html[data-theme=light] .ngbar .ng-gear{background:#e0f0ff;color:#12324f}
+html[data-theme=light] .ngbar .ng-prof{color:#12324f;border-color:#4aa3df}
+html[data-theme=light] .ngbar .ng-menu{background:#fff;color:#12324f;border-color:#9cc7ea}
+html[data-theme=light] .ngbar .ng-menu a,html[data-theme=light] .ngbar .ng-menu button.ng-it{color:#12324f;border-color:#bcd9f0}
+html[data-theme=light] .ngbar .ng-menu small{color:#53708a}
+</style>'''
+
+def ng_topbar(modo='plain'):
+    """Barra de arriba a la derecha: tuerquita + nombre con foto de Google (igual que en el selector)."""
+    u = session.get('user') or {}
+    if not isinstance(u, dict): u = {'name': str(u)}
+    nombre = str(u.get('name') or u.get('email') or 'Usuario')
+    correo = str(u.get('email') or '')
+    foto = str(u.get('picture') or '')
+    inicial = ng_safe(nombre[:1].upper() or 'U')
+    av = f'<img src="{ng_safe(foto)}" alt="" referrerpolicy="no-referrer">' if foto.startswith('http') else inicial
+    es_admin = (session.get('user_id') == ADMIN_EMAIL)
+    n_rep = len([r for r in REPORTES_USUARIOS if not r.get('leido')]) if es_admin else 0
+    items = ''
+    if modo == 'ai':
+        items += '<button type="button" class="ng-it" onclick="abrirModal();ngCerrar()">🔄 Cambiar hermana</button>'
+        items += '<button type="button" class="ng-it" onclick="abrirModalReporte();ngCerrar()">⚠️ Reportar un problema</button>'
+    else:
+        items += '<a href="/configuracion">⚠️ Reportar un problema</a>'
+    items += '<a href="/perfil">👤 Mi perfil</a><a href="/selector">🏠 Cambiar de espacio</a>'
+    if es_admin:
+        badge = f'<span class="ng-badge">{n_rep}</span>' if n_rep else ''
+        items += f'<a href="/admin">🛠️ Panel de administración{badge}</a>'
+    items += ('<div class="ng-sep"></div>'
+              '<button type="button" class="ng-it" onclick="ngTema(\'light\')">☀️ Modo claro</button>'
+              '<button type="button" class="ng-it" onclick="ngTema(\'dark\')">🌙 Modo oscuro</button>'
+              '<div class="ng-sep"></div><a href="/logout">🚪 Cambiar cuenta</a>')
+    html = (NG_BAR_CSS +
+        '<div class="ngbar" id="ngbar"><button type="button" class="ng-gear" id="ngGear" aria-label="Configuración" title="Configuración">⚙️</button>'
+        f'<button type="button" class="ng-prof" id="ngProf" aria-label="Mi cuenta"><span class="ng-av">{av}</span><span class="ng-name">{ng_safe(nombre)}</span><span aria-hidden="true">⌄</span></button>'
+        f'<div class="ng-menu" id="ngMenuGear">{items}</div>'
+        f'<div class="ng-menu" id="ngMenuProf"><b>{ng_safe(nombre)}</b><small>{ng_safe(correo)}</small><a href="/perfil">👤 Mi perfil</a><a href="/logout">🚪 Cerrar sesión</a></div></div>'
+        '<script>(function(){var d=document.documentElement;try{var t=localStorage.getItem("nakanoTheme");if(t)d.dataset.theme=t}catch(e){}'
+        'window.ngTema=function(t){d.dataset.theme=t;try{localStorage.setItem("nakanoTheme",t)}catch(e){}ngCerrar()};'
+        'window.ngCerrar=function(){document.getElementById("ngMenuGear").classList.remove("open");document.getElementById("ngMenuProf").classList.remove("open")};'
+        'function tog(btn,id,otro){document.getElementById(btn).addEventListener("click",function(e){e.stopPropagation();var m=document.getElementById(id),o=document.getElementById(otro);o.classList.remove("open");m.classList.toggle("open")})}'
+        'tog("ngGear","ngMenuGear","ngMenuProf");tog("ngProf","ngMenuProf","ngMenuGear");'
+        'document.addEventListener("click",function(e){if(!e.target.closest("#ngbar"))ngCerrar()})})();</script>')
+    return html
+
+NG_AI_DARK = '''<style>
+html[data-theme=dark] body{background:#0b1624}
+html[data-theme=dark] .main-chat{background:#101c2e}
+html[data-theme=dark] .chat-header{border-bottom-color:#24364d;color:#8fc3ee}
+html[data-theme=dark] .sidebar{background:linear-gradient(180deg,#14263d 0%,#0e1c2e 100%)}
+html[data-theme=dark] .profile-header h2,html[data-theme=dark] .history-title{color:#8fc3ee}
+html[data-theme=dark] .chat-history-item{background:#16263b;color:#d7e6f7;border-color:#24364d}
+html[data-theme=dark] .chat-history-item:hover{background:#1d3452}
+html[data-theme=dark] .mensaje-miku{background:#16263b;color:#e6f0ff;border-color:#24364d}
+html[data-theme=dark] .mensaje-miku b{color:#8fc3ee}
+html[data-theme=dark] .input-area{background:#0d192a;border-top-color:#24364d}
+html[data-theme=dark] .input-area input[type=text],html[data-theme=dark] .input-area textarea{background:#16263b;color:#e6f0ff;border-color:#2c4666}
+html[data-theme=dark] .switch-btn{background:#16263b;color:#8fc3ee}
+html[data-theme=dark] .menu-btn{color:#8fc3ee}
+html[data-theme=dark] .md-heading{color:#8fc3ee}
+html[data-theme=dark] .ngbar .ng-prof{color:#e6f0ff}
 </style>'''
 
 def ng_page(title, body):
     token = generate_csrf()
-    settings = """<div id="nakano-settings"><button id="gearBtn" aria-label="Configuración" title="Configuración">⚙️</button><div id="gearMenu"><b>Configuración</b><a href="/selector">Cambiar perfil</a><a href="/configuracion">Configuración y reportes</a><button type="button" onclick="document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')">☀️ Modo claro</button><button type="button" onclick="document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')">🌙 Modo oscuro</button></div></div><style>#nakano-settings{position:fixed;right:18px;top:16px;z-index:9999}#gearBtn{width:44px;height:44px;border-radius:50%;font-size:22px;background:#17385d;border:1px solid #8dbce9;box-shadow:0 5px 18px #0005}#gearMenu{display:none;position:absolute;right:0;top:52px;width:205px;padding:13px;background:#0b1e35;border:1px solid #6688ad;border-radius:14px;box-shadow:0 12px 30px #0007}#gearMenu.open{display:grid;gap:8px}#gearMenu a,#gearMenu button{display:block;text-decoration:none;text-align:left;padding:9px;border-radius:8px;color:#fff;background:#17385d;border:1px solid #597999;font-size:14px}html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel,html[data-theme=light] #gearMenu{background:#fff;color:#172b43}html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff;color:#172b43}</style><script>(()=>{const b=document.getElementById('gearBtn'),m=document.getElementById('gearMenu');b.addEventListener('click',()=>m.classList.toggle('open'));document.addEventListener('click',e=>{if(!e.target.closest('#nakano-settings'))m.classList.remove('open')});const t=localStorage.getItem('nakanoTheme');if(t)document.documentElement.dataset.theme=t})();</script>"""
-    body = body + settings
-    shell = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="__TOKEN__"><title>__TITLE__</title>__BASE__</head><body><main class="wrap">__BODY__</main><script>(()=>{const t=document.querySelector("meta[name='csrf-token']").content;document.querySelectorAll("form[method=post],form:not([method])").forEach(f=>{const i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i)});const oldFetch=window.fetch;window.fetch=(url,opts={})=>{opts.headers=Object.assign({},opts.headers||{}, {"X-CSRFToken":t});return oldFetch(url,opts)};})();</script></body></html>"""
-    return render_template_string(shell.replace("__TOKEN__", token).replace("__TITLE__", title).replace("__BASE__", NG_BASE).replace("__BODY__", body))
+    barra = ng_topbar('plain')
+    shell = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="__TOKEN__"><title>__TITLE__</title>__BASE__<style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel,html[data-theme=light] .item,html[data-theme=light] .stat{background:#fff;color:#172b43;border-color:#b7d3ee}html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff;color:#172b43;border-color:#9cc7ea}html[data-theme=light] button{background:#4aa3df;color:#fff;border-color:#2a6f97}html[data-theme=light] a{color:#1c6aa5}html[data-theme=light] .muted{color:#53708a}html[data-theme=light] label{color:#233f5b}html[data-theme=light] .pill{border-color:#4aa3df}</style></head><body><main class="wrap">__BAR____BODY__</main><script>(()=>{const t=document.querySelector("meta[name='csrf-token']").content;document.querySelectorAll("form[method=post],form:not([method])").forEach(f=>{const i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i)});const oldFetch=window.fetch;window.fetch=(url,opts={})=>{opts.headers=Object.assign({},opts.headers||{}, {"X-CSRFToken":t});return oldFetch(url,opts)};})();</script></body></html>"""
+    return render_template_string(shell.replace("__TOKEN__", token).replace("__TITLE__", ng_safe(title)).replace("__BASE__", NG_BASE).replace("__BAR__", barra).replace("__BODY__", body))
 
 @app.route('/configuracion', methods=['GET','POST'])
 def ng_settings_page():
@@ -4561,201 +4617,308 @@ def ng_settings_page():
         return redirect('/configuracion?sent=1')
     sent=request.args.get('sent')=='1'
     admin_link='<a href="/admin">Panel de administración</a>' if session.get('user_id')==ADMIN_EMAIL else ''
-    body="""<header class='top'><a href='/selector'>← Selector</a><h2>⚙️ Configuración</h2><a href='/perfil'>Mi perfil</a></header><section class='panel'><h3>Apariencia</h3><p class='muted'>Elige el modo que prefieras. Se guarda en este navegador.</p><div class='row'><button type='button' onclick=\"document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')\">☀️ Modo claro</button><button type='button' onclick=\"document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')\">🌙 Modo oscuro</button></div>"""+admin_link+"""</section><section class='panel'><h3>Reportar un problema</h3>"""+('<p>Reporte enviado. Gracias por ayudarnos a mejorar.</p>' if sent else '')+"""<form method='post'><textarea name='message' required maxlength='2000' placeholder='Describe el error que encontraste...'></textarea><button>Enviar reporte</button></form></section><style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel{background:#fff;color:#172b43}html[data-theme=light] textarea{background:#fff;color:#172b43}</style>"""
+    body="""<header class='top'><a href='/selector'>← Selector</a><h2>⚙️ Configuración</h2><span></span></header><section class='panel'><h3>Apariencia</h3><p class='muted'>Elige el modo que prefieras. Se guarda en este navegador.</p><div class='row'><button type='button' onclick=\"document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')\">☀️ Modo claro</button><button type='button' onclick=\"document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')\">🌙 Modo oscuro</button></div>"""+admin_link+"""</section><section class='panel'><h3>Reportar un problema</h3>"""+('<p>Reporte enviado. Gracias por ayudarnos a mejorar.</p>' if sent else '')+"""<form method='post'><textarea name='message' required maxlength='2000' placeholder='Describe el error que encontraste...'></textarea><button>Enviar reporte</button></form></section><style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel{background:#fff;color:#172b43}html[data-theme=light] textarea{background:#fff;color:#172b43}</style>"""
     return ng_page('Configuración',body)
 
-def ng_avatar_svg(p, size=220):
-    # SVG chibi original, built from editable vector layers; safe enumerated styles only.
-    skins={'skin1':'#f4c7a1','skin2':'#d99a70','skin3':'#f0d2b5'}
-    hairs={'hair1':'#30243a','hair2':'#6b3e2b','hair3':'#315f9b','hair4':'#b85b83'}
-    outfits={'outfit1':('#f4f0e8','#d66b75'),'outfit2':('#e9f2ff','#567bb4'),'outfit3':('#f4d8e7','#8b5ca8'),'outfit4':('#e8f0e8','#548c75'),'outfit5':('#fff0c9','#d49a45')}
-    skin=skins.get(p.get('skin'),'#f4c7a1'); hair=hairs.get(p.get('hair'),'#30243a'); shirt,pants=outfits.get(p.get('outfit'),outfits['outfit1'])
-    accessory=p.get('accessory','none'); extra=''
-    if accessory=='bow': extra='<path d="M145 44 Q160 24 168 45 Q158 59 145 44 M145 44 Q127 24 121 45 Q131 59 145 44" fill="#f28bad" stroke="#542c48" stroke-width="3"/>'
-    elif accessory=='glasses': extra='<g fill="none" stroke="#493b55" stroke-width="3"><circle cx="105" cy="105" r="15"/><circle cx="145" cy="105" r="15"/><path d="M120 105h10"/></g>'
-    elif accessory=='star': extra='<path d="m165 65 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#ffd45e" stroke="#6a4c20" stroke-width="2"/>'
-    emote={'wave':'👋','cheer':'★','jump':'✦'}.get(p.get('emote'),'')
-    return f'''<svg class="chibi-avatar" viewBox="0 0 250 330" role="img" aria-label="Avatar chibi 2D" xmlns="http://www.w3.org/2000/svg"><ellipse cx="125" cy="310" rx="67" ry="10" fill="#101c32" opacity=".13"/><path d="M91 237 85 292q0 12 14 12h17l8-61 M159 237l7 55q1 12-13 12h-17l-7-61" fill="{pants}" stroke="#47364a" stroke-width="5" stroke-linejoin="round"/><path d="M84 295h28q8 0 9 11H78q-4-7 6-11 M140 295h28q10 0 8 11h-40q-3-7 4-11" fill="#f7f4ef" stroke="#47364a" stroke-width="4"/><path d="M82 163q-23 2-27 28l-9 47q-2 12 10 15 10 2 14-9l15-39 M168 163q23 2 27 28l9 47q2 12-10 15-10 2-14-9l-15-39" fill="{skin}" stroke="#47364a" stroke-width="5" stroke-linecap="round"/><path d="M82 158q43-24 86 0l18 79q-61 35-122 0z" fill="{shirt}" stroke="#47364a" stroke-width="5"/><path d="M111 176q14 12 28 0l-5 17h-18z" fill="{pants}"/><path d="M125 36q-58 0-62 66l5 50q3 28 24 40l9-31h49l9 31q24-13 27-42l4-50q-5-64-65-64" fill="{hair}" stroke="#47364a" stroke-width="5"/><ellipse cx="125" cy="112" rx="53" ry="62" fill="{skin}" stroke="#47364a" stroke-width="5"/><path d="M73 103q-5-63 54-65 52 0 54 56-26-17-35-36-24 27-73 30z" fill="{hair}" stroke="#47364a" stroke-width="5"/><path d="M94 115q9-9 18 0 M139 115q9-9 18 0" fill="none" stroke="#47364a" stroke-width="4" stroke-linecap="round"/><ellipse cx="105" cy="130" rx="6" ry="9" fill="#47364a"/><ellipse cx="146" cy="130" rx="6" ry="9" fill="#47364a"/><path d="M118 151q8 8 16 0" fill="none" stroke="#b85b70" stroke-width="3" stroke-linecap="round"/><ellipse cx="86" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/><ellipse cx="164" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/>{extra}<text x="203" y="78" font-size="25" fill="#f5c85b">{emote}</text></svg>'''
 
 @app.route('/perfil')
 def ng_profile_page():
     if 'user' not in session: return redirect(url_for('login'))
-    p=ng_profile(); user=session.get('user',{}); name=escape(str(user.get('name','Usuario')))
-    owned=set(json.loads(p['inventory']))
-    with ng_db() as con: items=[dict(x) for x in con.execute('SELECT * FROM ng_items ORDER BY kind,price').fetchall()]
-    categories={'outfit':'Vestimentas','accessory':'Accesorios','emote':'Emotes','hair':'Peinados'}
-    cards=''.join(f'''<article class="item"><div class="shop-emoji">{escape(i['emoji'])}</div><h3>{escape(i['name'])}</h3><p class="muted">{categories.get(i['kind'],'Artículo')}</p><p class="coin">💲 {i['price']}</p>{('<span class="owned">En tu inventario</span>' if i['value'] in owned else f'<button type="button" onclick="buyItem(\'{i["id"]}\')">Comprar</button>')}</article>''' for i in items)
-    options=lambda kind,current: ''.join(f'<option value="{v}" {"selected" if current==v else ""}>{label}</option>' for v,label in kind)
-    outfits=[('outfit1','Ropa casual inicial'),('outfit2','Sudadera azul'),('outfit3','Conjunto rosa'),('outfit4','Conjunto verde'),('outfit5','Conjunto amarillo')]
-    hairs=[('hair1','Cabello oscuro'),('hair2','Cabello castaño'),('hair3','Cabello azul'),('hair4','Cabello rosa')]
-    accessories=[('none','Sin accesorio'),('glasses','Lentes'),('bow','Lazo'),('star','Broche estrella')]
-    emotes=[('wave','Saludo'),('cheer','Victoria'),('jump','Celebración')]
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>Mi perfil</h2><span class="pill coin">💲 {p['coins']} monedas</span></header>
-    <section class="panel profile-grid"><div class="profile-avatar-area"><div class="avatar-stage" id="avatarStage">{ng_avatar_svg(p)}</div><h2>{name}</h2><p class="muted">Tu personaje 2D se comparte en Nakano AI, Quiz Arena y Nakano Academy.</p><div class="row"><a class="shop-link" href="#editor">Personalizar</a><a class="shop-link" href="#tienda">🛍️ Tiendita</a></div></div><div><h3>Tu inventario</h3><p>Peinado: {dict(hairs).get(p['hair'], 'Oscuro')}</p><p>Vestimenta: {dict(outfits).get(p['outfit'], 'Casual')}</p><p>Accesorio: {dict(accessories).get(p['accessory'], 'Ninguno')}</p><p>Emote equipado: {dict(emotes).get(p['emote'], 'Saludo')}</p><p class="muted">Completa actividades de Academy para conseguir 💲 monedas.</p></div></section>
-    <section class="panel" id="editor"><h2>Personaliza tu avatar</h2><p class="muted">Elige solamente artículos que ya tengas. Los cambios se guardan en tu perfil.</p><form method="post" action="/perfil/equipar"><label>Peinado</label><select name="hair">{options(hairs,p['hair'])}</select><label>Vestimenta</label><select name="outfit">{options(outfits,p['outfit'])}</select><label>Accesorio</label><select name="accessory">{options(accessories,p['accessory'])}</select><label>Emote</label><select name="emote">{options(emotes,p['emote'])}</select><button>Guardar avatar</button></form></section>
-    <section class="panel" id="tienda"><h2>🛍️ Tiendita</h2><p class="muted">Cinco atuendos iniciales y artículos adicionales. Compra con tus monedas 💲; cada artículo queda guardado en tu inventario.</p><div class="grid">{cards}</div></section><p><a href="/selector">Volver a los espacios</a></p>
-    <style>.profile-grid{{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}}.profile-avatar-area{{text-align:center}}.avatar-stage{{width:min(100%,300px);margin:0 auto 12px;padding:12px;border:1px solid #6f91b2;border-radius:24px;background:radial-gradient(circle at 50% 20%,#315174,#10243d 75%);}}.chibi-avatar{{display:block;width:100%;height:auto;max-height:340px}}.shop-link{{display:inline-block;text-align:center;padding:10px 14px;border:1px solid #8dbce9;border-radius:12px;text-decoration:none;background:#17385d;color:#fff}}.shop-emoji{{font-size:42px;text-align:center}}.owned{{display:block;padding:10px;text-align:center;color:#9ee5bd}}.item{{background:#102944}}.item h3{{text-align:center}}.item .coin{{text-align:center}}.item button{{width:100%}}@media(max-width:680px){{.profile-grid{{grid-template-columns:1fr}}}}</style>
-    <script>async function buyItem(id){{const r=await fetch('/api/tienda/comprar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{id}})}});const d=await r.json();alert(d.message);if(d.ok)location.reload()}}</script>'''
-    return ng_page('Mi perfil',html)
-
-@app.route('/perfil/equipar',methods=['POST'])
-def ng_equip():
-    if 'user' not in session:return redirect(url_for('login'))
-    uid=ng_uid(); p=ng_profile(uid)
-    allowed={'hair':{'hair1','hair2','hair3','hair4'},'outfit':{'outfit1','outfit2','outfit3','outfit4','outfit5'},'accessory':{'none','glasses','bow','star'},'emote':{'wave','cheer','jump'}}
-    inventory=set(json.loads(p['inventory']))
-    vals={k:request.form.get(k,p[k]) for k in allowed}
-    mapping={'hair':vals['hair'],'outfit':vals['outfit'],'accessory':vals['accessory'],'emote':vals['emote']}
-    for k,v in mapping.items():
-        if v not in allowed[k] or (v not in inventory and v not in {'hair1','outfit1','none','wave'}):return 'Ese artículo no está en tu inventario.',403
-    with ng_db() as con: con.execute('UPDATE ng_profiles SET hair=?,outfit=?,accessory=?,emote=? WHERE uid=?',(vals['hair'],vals['outfit'],vals['accessory'],vals['emote'],uid))
-    return redirect('/perfil')
-
-@app.route('/api/tienda')
-def ng_shop_api():
-    if 'user' not in session:return jsonify({'error':'Sesión requerida'}),401
-    p=ng_profile(); inv=set(json.loads(p['inventory']))
-    with ng_db() as con: rows=con.execute('SELECT * FROM ng_items ORDER BY kind,price').fetchall()
-    return jsonify({'coins':p['coins'],'inventory':list(inv),'items':[dict(x) for x in rows]})
-
-@app.route('/api/tienda/comprar',methods=['POST'])
-def ng_buy():
-    if 'user' not in session:return jsonify({'ok':False,'message':'Inicia sesión.'}),401
-    item_id=(request.json or {}).get('id',''); uid=ng_uid()
+    u = session.get('user') or {}
+    nombre = str(u.get('name') or 'Usuario') if isinstance(u, dict) else str(u)
+    correo = str(u.get('email') or '') if isinstance(u, dict) else ''
+    foto = str(u.get('picture') or '') if isinstance(u, dict) else ''
     with ng_db() as con:
-        item=con.execute('SELECT * FROM ng_items WHERE id=?',(item_id,)).fetchone(); p=con.execute('SELECT * FROM ng_profiles WHERE uid=?',(uid,)).fetchone()
-        if not item:return jsonify({'ok':False,'message':'Artículo no encontrado.'}),404
-        inv=set(json.loads(p['inventory']))
-        if item['value'] in inv:return jsonify({'ok':False,'message':'Ya tienes este artículo.'})
-        if p['coins']<item['price']:return jsonify({'ok':False,'message':'No tienes monedas suficientes.'})
-        inv.add(item['value']);con.execute('UPDATE ng_profiles SET coins=coins-?,inventory=? WHERE uid=?',(item['price'],json.dumps(sorted(inv)),uid))
-    return jsonify({'ok':True,'message':'¡Artículo comprado! Ya está en tu inventario.'})
+        r = con.execute("SELECT COUNT(*) n, COALESCE(SUM(score),0) s, COALESCE(SUM(total),0) t FROM ng_exams WHERE uid=? AND state='done'", (ng_uid(),)).fetchone()
+    pct = round(100 * r['s'] / r['t']) if r['t'] else 0
+    img = (f'<img src="{ng_safe(foto)}" alt="" referrerpolicy="no-referrer" style="width:120px;height:120px;border-radius:50%;object-fit:cover;border:2px solid #aac9e8">'
+           if foto.startswith('http') else f'<div style="width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:3rem;border:2px solid #aac9e8">{ng_safe(nombre[:1].upper())}</div>')
+    html = (f"<header class='top'><a href='/selector'>← Selector</a><h2>Mi perfil</h2><span></span></header>"
+            f"<section class='panel' style='text-align:center'>{img}<h2 style='margin-bottom:4px'>{ng_safe(nombre)}</h2><p class='muted'>{ng_safe(correo)}</p>"
+            f"<p class='muted'>Tu nombre y tu foto vienen de tu cuenta de Google.</p></section>"
+            f"<section class='panel'><h3>Tu avance en Nakano Academy</h3><div class='stats'><div class='stat'><b>{r['n']}</b>exámenes terminados</div><div class='stat'><b>{pct}%</b>de aciertos</div><div class='stat'><b>{r['s']}</b>respuestas correctas</div></div>"
+            f"<p><a class='pill' href='/nakano-academy'>Ir a Nakano Academy</a></p></section>")
+    return ng_page('Mi perfil', html)
+
+NG_EXAM_COOLDOWN = {}
+
+def ng_exam_ai(subject, topic, n, nivel):
+    """La IA investiga y crea las preguntas UNA sola vez, al crear el examen."""
+    contexto = ''
+    try:
+        res = DDGS().text(f"{subject} {topic} explicación conceptos clave", max_results=4)
+        contexto = '\n'.join(f"- {r.get('title','')}: {r.get('body','')[:260]}" for r in res)
+    except Exception:
+        contexto = ''
+    if nivel in (1, 3, 5):
+        dificultad = f"Todas las preguntas deben tener dificultad {nivel} (1 muy fácil, 3 media, 5 muy difícil)."
+    else:
+        dificultad = f"Dificultad progresiva: empieza en nivel {nivel} (1 fácil a 5 muy difícil) y sube poco a poco hasta el final."
+    prompt = f"""Eres profesor. Crea un examen de {n} preguntas de opción múltiple sobre el curso "{subject}", tema "{topic}".
+{dificultad}
+Cada pregunta tiene 4 opciones (A, B, C, D), solo UNA correcta, las otras 3 plausibles pero claramente incorrectas.
+Mezcla tipos: conceptos, aplicación y problemas. Usa símbolos matemáticos con texto simple (x², √, π, ∫) sin LaTeX ni signos $.
+Información de apoyo (puede estar vacía):
+{contexto}
+Responde SOLO un JSON válido, sin texto extra, con este formato:
+{{"preguntas":[{{"q":"enunciado","o":["opción A","opción B","opción C","opción D"],"c":0,"e":"explicación corta de por qué es correcta","d":1}}]}}
+"c" es el índice (0 a 3) de la opción correcta."""
+    comp = cliente.chat.completions.create(
+        model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}],
+        temperature=0.5, max_tokens=3500, reasoning_effort="low")
+    txt = comp.choices[0].message.content or ''
+    a, b = txt.find('{'), txt.rfind('}')
+    data = json.loads(txt[a:b+1])
+    out = []
+    for p in data.get('preguntas', []):
+        o = [str(x).strip() for x in p.get('o', [])][:4]
+        try: c = int(p.get('c'))
+        except Exception: continue
+        if len(o) != 4 or not (0 <= c < 4) or not str(p.get('q', '')).strip() or len(set(o)) < 4:
+            continue
+        idx = list(range(4)); _rnd.shuffle(idx)
+        try: d = int(p.get('d', nivel) or nivel)
+        except Exception: d = nivel
+        out.append({'q': str(p['q']).strip()[:600], 'o': [o[i] for i in idx], 'c': idx.index(c),
+                    'e': str(p.get('e', '')).strip()[:400], 'd': max(1, min(5, d))})
+    if len(out) < max(3, n // 2):
+        raise ValueError('La IA no devolvió suficientes preguntas válidas.')
+    return out[:n]
+
+NG_KEYS = {
+ 'Básico': [('+','suma','2 + 3'),('−','resta','5 − 2'),('×','multiplicación','4 × 3'),('÷','división','8 ÷ 2'),('=','igual','x = 5'),('≠','distinto','a ≠ b'),('≈','aproximado','π ≈ 3,14'),('±','más o menos','x = ±2'),('%','porcentaje','20% de 50'),('/','fracción','(1 − 3,3)/(9 − 2)')],
+ 'Corchetes y comillas': [('( )','paréntesis','(a + b)'),('[ ]','corchetes','[2 + (3 × 4)]'),('{ }','llaves','{1, 2, 3}'),('" "','comillas','"dato"'),("' '",'comillas simples',"'x'"),('« »','comillas latinas','«cita»')],
+ 'Potencias y raíces': [('²','al cuadrado','x²'),('³','al cubo','x³'),('^','potencia','2^5'),('√','raíz cuadrada','√9 = 3'),('∛','raíz cúbica','∛27 = 3'),('ⁿ√','raíz n','ⁿ√x'),('|x|','valor absoluto','|−4| = 4'),('₁','subíndice','x₁')],
+ 'Álgebra': [('x','variable','2x + 1'),('y','variable','y = 2x'),('π','pi','2πr'),('∞','infinito','x → ∞'),('≤','menor o igual','x ≤ 3'),('≥','mayor o igual','x ≥ 1'),('<','menor que','2 < 3'),('>','mayor que','5 > 1')],
+ 'Cálculo': [('∫','integral','∫ x dx = x²/2'),('∑','suma de términos','∑ i = 1 + 2 + 3'),('∏','producto','∏ i'),('lim','límite','lim x→0'),('→','tiende a','x → 2'),('d/dx','derivada','d/dx x² = 2x'),('∂','derivada parcial','∂f/∂x'),('Δ','cambio','Δx')],
+ 'Trigonometría': [('sen','seno','sen 30° = 0,5'),('cos','coseno','cos 60° = 0,5'),('tan','tangente','tan 45° = 1'),('θ','ángulo','sen θ'),('°','grados','90°'),('rad','radianes','π rad = 180°')],
+ 'Geometría': [('△','triángulo','△ABC'),('∠','ángulo','∠ABC = 90°'),('⊥','perpendicular','AB ⊥ CD'),('∥','paralelas','AB ∥ CD'),('≅','congruente','△ABC ≅ △DEF'),('∼','semejante','△ABC ∼ △DEF'),('⌒','arco','⌒AB')],
+ 'Estadística': [('x̄','media','x̄ = 4,5'),('σ','desviación estándar','σ = 1,2'),('μ','media poblacional','μ = 10'),('P( )','probabilidad','P(A) = 0,5'),('n!','factorial','5! = 120'),('C(n,k)','combinaciones','C(5,2) = 10')],
+ 'Conjuntos y lógica': [('∈','pertenece','2 ∈ A'),('∉','no pertenece','5 ∉ A'),('⊂','subconjunto','A ⊂ B'),('∪','unión','A ∪ B'),('∩','intersección','A ∩ B'),('∅','vacío','A ∩ B = ∅'),('∀','para todo','∀x'),('∃','existe','∃x'),('∧','y','p ∧ q'),('∨','o','p ∨ q'),('¬','no','¬p'),('⇒','implica','p ⇒ q'),('⇔','equivale','p ⇔ q')],
+ 'Física': [('v','velocidad','v = d/t'),('a','aceleración','a = Δv/t'),('F','fuerza','F = m·a'),('·','multiplicar','m · a'),('ω','velocidad angular','ω = 2π/T'),('Ω','ohmio','10 Ω'),('λ','longitud de onda','λ = v/f'),('m/s','metros por segundo','20 m/s')],
+ 'Química': [('→','reacción','H₂ + O₂ → H₂O'),('⇌','equilibrio','N₂ + 3H₂ ⇌ 2NH₃'),('₂','subíndice 2','H₂O'),('₃','subíndice 3','NH₃'),('⁺','carga positiva','Na⁺'),('⁻','carga negativa','Cl⁻'),('↑','gas','CO₂ ↑'),('↓','precipitado','AgCl ↓'),('mol','mol','2 mol')],
+ 'Griego': [(c,'letra griega',c) for c in 'αβγδεζηθλμνξπρσφψω'],
+}
 
 @app.route('/nakano-academy')
 def ng_academy():
-    if 'user' not in session:return redirect(url_for('login'))
-    uid=ng_uid()
-    with ng_db() as con: courses=con.execute('SELECT * FROM ng_courses WHERE uid=? ORDER BY created DESC',(uid,)).fetchall()
-    cards=''.join(f'''<article class="item"><h3>{escape(c['subject'])}</h3><p>{c['days']} días · {c['progress']} actividades completadas</p><a href="/academy/curso/{c['id']}">Abrir aprendizaje</a></article>''' for c in courses) or '<p class="muted">Todavía no tienes planes de aprendizaje.</p>'
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crea tu plan de aprendizaje</h2><p class="muted">Elige un curso y la cantidad de días. Las actividades se guardan en tu cuenta.</p><form method="post" action="/academy/crear"><label>¿Qué quieres aprender?</label><input name="subject" required maxlength="70" placeholder="Ej. Matemáticas, física, biología…"><label>Duración</label><select name="days"><option>5</option><option selected>7</option><option>10</option><option>15</option><option>20</option><option>30</option></select><button>Crear mi plan</button></form></section><section class="panel"><h2>Mis aprendizajes</h2><div class="grid">{cards}</div></section>'''
-    return ng_page('Nakano Academy',html)
-
-@app.route('/academy/crear',methods=['POST'])
-def ng_course_create():
-    if 'user' not in session:return redirect(url_for('login'))
-    subject=request.form.get('subject','').strip()[:70]; days=max(1,min(60,int(request.form.get('days',7))))
-    if not subject:return redirect('/nakano-academy')
-    cid=uuid4().hex[:10]
-    with ng_db() as con:con.execute('INSERT INTO ng_courses(id,uid,subject,days,created) VALUES(?,?,?,?,?)',(cid,ng_uid(),subject,days,time.time()))
-    return redirect('/academy/curso/'+cid)
-
-@app.route('/academy/curso/<cid>')
-def ng_course(cid):
-    if 'user' not in session:return redirect(url_for('login'))
-    with ng_db() as con:c=con.execute('SELECT * FROM ng_courses WHERE id=? AND uid=?',(cid,ng_uid())).fetchone()
-    if not c:return 'Curso no encontrado',404
-    day=min(c['progress']+1,c['days']);subject=escape(c['subject'])
-    html=f'''<header class="top"><a href="/nakano-academy">← Mis cursos</a><span class="pill coin">💲 {ng_profile()['coins']}</span></header><section class="panel"><h2>{subject}</h2><p>Día {day} de {c['days']} · Actividades completadas: {c['progress']}</p><h3>Lección del día</h3><p>Estudia el tema <b>{subject}</b>: escribe una definición con tus propias palabras, identifica tres conceptos importantes y crea un ejemplo práctico relacionado con el tema.</p><h3>Práctica</h3><p>1. Explica el concepto principal de {subject}.<br>2. Menciona dos ideas que se relacionen con él.<br>3. Escribe un ejemplo y explica por qué es correcto.</p><p class="muted">Al completar la actividad se guardará tu avance y recibirás 5 monedas. Puedes avanzar a tu ritmo; no hay castigos por descansar.</p><form method="post" action="/academy/curso/{cid}/completar"><label>Tu respuesta / resumen</label><textarea name="answer" required minlength="20" placeholder="Escribe aquí lo que aprendiste…"></textarea><button>Completar actividad · +5 💲</button></form></section>'''
-    return ng_page('Lección Academy',html)
-
-@app.route('/academy/curso/<cid>/completar',methods=['POST'])
-def ng_course_complete(cid):
-    if 'user' not in session:return redirect(url_for('login'))
-    answer=request.form.get('answer','').strip()
-    if len(answer)<20:return 'Escribe una respuesta un poco más desarrollada.',400
+    if 'user' not in session: return redirect(url_for('login'))
+    uid = ng_uid()
     with ng_db() as con:
-        c=con.execute('SELECT * FROM ng_courses WHERE id=? AND uid=?',(cid,ng_uid())).fetchone()
-        if not c:return 'Curso no encontrado',404
-        if c['progress']<c['days']:con.execute('UPDATE ng_courses SET progress=progress+1 WHERE id=?',(cid,));ng_award(ng_uid(),5)
-    return redirect('/academy/curso/'+cid)
+        ex = con.execute("SELECT * FROM ng_exams WHERE uid=? ORDER BY created DESC LIMIT 40", (uid,)).fetchall()
+        mat = con.execute("SELECT subject, COUNT(*) n, SUM(score) s, SUM(total) t FROM ng_exams WHERE uid=? AND state='done' GROUP BY lower(subject) ORDER BY MAX(finished) DESC LIMIT 8", (uid,)).fetchall()
+    hechos = [e for e in ex if e['state'] == 'done']
+    tot_s = sum(e['score'] for e in hechos); tot_t = sum(e['total'] for e in hechos)
+    pct = round(100 * tot_s / tot_t) if tot_t else 0
+    mejor = max([round(100 * e['score'] / e['total']) for e in hechos if e['total']] or [0])
+    stats = f"<div class='stats'><div class='stat'><b>{len(hechos)}</b>exámenes terminados</div><div class='stat'><b>{pct}%</b>promedio de aciertos</div><div class='stat'><b>{mejor}%</b>mejor nota</div></div>"
+    if mat:
+        stats += "<h3 style='margin-top:16px'>Por curso</h3>" + ''.join(
+            f"<p style='margin:8px 0 2px'>{ng_safe(m['subject'])} · {m['n']} examen(es) · {round(100*m['s']/m['t']) if m['t'] else 0}%</p><div class='bar'><i style='width:{round(100*m['s']/m['t']) if m['t'] else 0}%'></i></div>" for m in mat)
+    filas = ''
+    for e in ex:
+        fecha = time.strftime('%d/%m %H:%M', time.localtime(e['created']))
+        if e['state'] == 'done':
+            p = round(100 * e['score'] / e['total']) if e['total'] else 0
+            est = f"{e['score']}/{e['total']} correctas ({p}%)"
+            enlace = (f"<a class='pill' href='/academy/examen/{e['id']}/resultado'>Ver resultado</a> "
+                      f"<form method='post' action='/academy/examen/{e['id']}/repasar' style='display:inline'><button type='submit'>🔁 Repasar mis errores</button></form>")
+        else:
+            est = 'Sin terminar'
+            enlace = f"<a class='pill' href='/academy/examen/{e['id']}'>Continuar</a>"
+        filas += f"<article class='item'><h3>{ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h3><p class='muted'>{fecha} · {est}</p>{enlace}</article>"
+    filas = filas or "<p class='muted'>Todavía no has hecho exámenes.</p>"
+    html = f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><span></span></header>
+<section class="panel"><h2>Refuerza tus conocimientos</h2><p class="muted">Elige un curso y un tema. La IA investiga y crea un examen de opción múltiple (A–D). Al terminar ves tu nota, las respuestas correctas y la explicación de cada una.</p>
+<form method="post" action="/academy/examen/crear" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='La IA está investigando y creando tus preguntas…'">
+<div class="row"><label>Curso o materia<input name="subject" required maxlength="70" placeholder="Ej: Matemática"></label>
+<label>Tema específico<input name="topic" required maxlength="100" placeholder="Ej: Ecuaciones de segundo grado"></label></div>
+<div class="row"><label>Preguntas<input type="number" name="n" min="5" max="20" value="10"></label>
+<label>Dificultad<select name="nivel"><option value="auto">Progresiva (sube sola)</option><option value="1">Fácil</option><option value="3">Media</option><option value="5">Difícil</option></select></label>
+<label>Segundos por pregunta<input type="number" name="secs" min="15" max="600" value="60"></label></div>
+<label><input type="checkbox" name="sintiempo" value="1">Sin límite de tiempo (practicar con calma)</label>
+<button type="submit">Crear examen</button></form></section>
+<section class="panel"><h2>Tu avance</h2>{stats}</section>
+<section class="panel"><h2>Historial</h2>{filas}</section>'''
+    return ng_page('Nakano Academy', html)
 
-# QUIZ ARENA: salas con estado compartido en SQLite; funciona en una instancia del servidor.
-@app.route('/quiz-arena')
-def ng_quiz_home():
-    if 'user' not in session:return redirect(url_for('login'))
-    uid=ng_uid();name=escape(str(session.get('user',{}).get('name','Jugador')))
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>QUIZ ARENA</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crear una sala</h2><p class="muted">Multijugador · 8 a 12 participantes · mínimo 8 preguntas. El anfitrión prepara las preguntas.</p><form method="post" action="/quiz/crear"><input name="title" maxlength="50" placeholder="Nombre del quiz" required><label>Preguntas (una por bloque: pregunta|opción A|opción B|opción C|opción D|letra correcta)</label><textarea name="questions" required placeholder="¿Capital de Perú?|Lima|Cusco|Arequipa|Ica|A\n¿2 + 2?|3|4|5|6|B"></textarea><label>Máximo de jugadores</label><select name="limit"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select><button>Crear sala</button></form></section><section class="panel"><h2>Unirse a una sala</h2><form method="post" action="/quiz/unirse"><input name="code" maxlength="6" placeholder="Código de sala" required><button>Unirme</button></form></section><section class="panel"><h2>Reglas</h2><p>Las partidas usan 8 o más preguntas. Si hay empate que afecte al podio, se hacen rondas de 3 preguntas adicionales. Gana quien acierte más; si persiste el empate, se compara el menor tiempo acumulado de respuestas correctas.</p></section>'''
-    return ng_page('Quiz Arena',html)
-
-@app.route('/quiz/crear',methods=['POST'])
-def ng_quiz_create():
-    if 'user' not in session:return redirect(url_for('login'))
-    title=request.form.get('title','Quiz').strip()[:50]; raw=request.form.get('questions',''); qs=[]
-    for line in raw.splitlines():
-        p=[x.strip() for x in line.split('|')]
-        if len(p)==6 and p[5].upper() in ['A','B','C','D'] and all(p[:5]):qs.append({'q':p[0],'opts':p[1:5],'correct':'ABCD'.index(p[5].upper())})
-    if len(qs)<8:return 'Debes incluir al menos 8 preguntas válidas en el formato indicado.',400
-    code=''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',k=6));uid=ng_uid()
+def ng_exam_new(uid, subject, topic, secs, qs):
+    eid = uuid4().hex[:12]
     with ng_db() as con:
-        con.execute('INSERT INTO ng_rooms(code,host,title,questions,created) VALUES(?,?,?,?,?)',(code,uid,title,json.dumps(qs),time.time()))
-        con.execute('INSERT INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session['user'].get('name','Anfitrión'))[:40],time.time()))
-    return redirect('/quiz/sala/'+code)
+        con.execute("INSERT INTO ng_exams(id,uid,subject,topic,days,secs,qs,total,created) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (eid, uid, subject, topic, 1, secs, json.dumps(qs, ensure_ascii=False), len(qs), time.time()))
+    return eid
 
-@app.route('/quiz/unirse',methods=['POST'])
-def ng_quiz_join():
-    if 'user' not in session:return redirect(url_for('login'))
-    code=request.form.get('code','').upper().strip();uid=ng_uid()
+@app.route('/academy/examen/crear', methods=['POST'])
+def ng_exam_create():
+    if 'user' not in session: return redirect(url_for('login'))
+    uid = ng_uid()
+    if time.time() - NG_EXAM_COOLDOWN.get(uid, 0) < 20:
+        return ng_page('Espera', "<section class='panel'><h2>Espera unos segundos</h2><p>Puedes crear otro examen en 20 segundos.</p><a href='/nakano-academy'>← Volver</a></section>"), 429
+    subject = request.form.get('subject', '').strip()[:70]
+    topic = request.form.get('topic', '').strip()[:100]
+    if not subject or not topic: return redirect('/nakano-academy')
+    def _num(k, d, lo, hi):
+        try: return max(lo, min(hi, int(request.form.get(k, d))))
+        except Exception: return d
+    n, secs = _num('n', 10, 5, 20), _num('secs', 60, 15, 600)
+    if request.form.get('sintiempo'): secs = 0
     with ng_db() as con:
-        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not room or room['state']!='waiting':return 'La sala no existe o ya comenzó.',404
-        count=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=?',(code,)).fetchone()['n']
-        if count>=12:return 'La sala está llena (máximo 12 jugadores).',400
-        con.execute('INSERT OR IGNORE INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session['user'].get('name','Jugador'))[:40],time.time()))
-    return redirect('/quiz/sala/'+code)
+        hechos = con.execute("SELECT COUNT(*) n FROM ng_exams WHERE uid=? AND state='done' AND lower(subject)=lower(?)", (uid, subject)).fetchone()['n']
+    sel = request.form.get('nivel', 'auto')
+    nivel = int(sel) if sel in ('1', '3', '5') else max(1, min(3, 1 + hechos // 2))
+    NG_EXAM_COOLDOWN[uid] = time.time()
+    try:
+        qs = ng_exam_ai(subject, topic, n, nivel)
+    except Exception as e:
+        print('Error generando examen:', repr(e), flush=True)
+        return ng_page('Error', "<section class='panel'><h2>No pude crear el examen</h2><p>La IA no respondió bien. Intenta de nuevo en un momento.</p><a href='/nakano-academy'>← Volver</a></section>"), 502
+    return redirect('/academy/examen/' + ng_exam_new(uid, subject, topic, secs, qs))
 
-@app.route('/quiz/sala/<code>')
-def ng_quiz_room(code):
-    if 'user' not in session:return redirect(url_for('login'))
+def ng_exam_get(eid):
     with ng_db() as con:
-        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone();players=con.execute('SELECT name,score,total_ms FROM ng_players WHERE code=? ORDER BY score DESC,total_ms ASC',(code,)).fetchall()
-    if not room:return 'Sala no encontrada',404
-    if not con.execute('SELECT 1 FROM ng_players WHERE code=? AND uid=?',(code,ng_uid())).fetchone():return 'No perteneces a esta sala.',403
-    host=room['host']==ng_uid()
-    html=f'''<header class="top"><a href="/quiz-arena">← Quiz Arena</a><h2>Sala {code}</h2><span class="pill">{len(players)}/12 jugadores</span></header><section class="panel"><h2>{escape(room['title'])}</h2><p>Comparte el código <b>{code}</b> con tus participantes.</p><div id="players">{''.join('<p>'+escape(p['name'])+'</p>' for p in players)}</div>{'<form method="post" action="/quiz/iniciar/'+code+'"><button>Iniciar partida</button></form>' if host and room['state']=='waiting' else ''}<div id="game"></div><div id="ranking"></div></section><script>const code='{code}';async function poll(){{let r=await fetch('/api/quiz/'+code);if(!r.ok)return;let d=await r.json();document.getElementById('players').innerHTML=d.players.map(p=>'<p>'+esc(p.name)+' · '+p.score+' puntos</p>').join('');if(d.state==='playing'&&d.question){{document.getElementById('game').innerHTML='<h3>Pregunta '+(d.index+1)+'</h3><p>'+esc(d.question.q)+'</p>'+d.question.opts.map((o,i)=>'<button style="display:block;width:100%;margin:6px 0" onclick="answer('+i+')">'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')}}if(d.state==='finished')document.getElementById('ranking').innerHTML='<h3>Clasificación final</h3>'+d.players.map((p,i)=>'<p>'+(i+1)+'. '+esc(p.name)+' — '+p.score+'</p>').join('')}}function esc(s){{return String(s).replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]))}}async function answer(i){{await fetch('/api/quiz/'+code+'/answer',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{answer:i}})}});poll()}}poll();setInterval(poll,1800);</script>'''
-    return ng_page('Sala Quiz Arena',html)
+        return con.execute("SELECT * FROM ng_exams WHERE id=? AND uid=?", (eid, ng_uid())).fetchone()
 
-@app.route('/quiz/iniciar/<code>',methods=['POST'])
-def ng_quiz_start(code):
-    if 'user' not in session:return redirect(url_for('login'))
+@app.route('/academy/examen/<eid>/repasar', methods=['POST'])
+def ng_exam_review(eid):
+    if 'user' not in session: return redirect(url_for('login'))
+    e = ng_exam_get(eid)
+    if not e or e['state'] != 'done': return redirect('/nakano-academy')
+    qs = []
+    for d in json.loads(e['detail'] or '[]'):
+        if d.get('ok'): continue
+        idx = list(range(4)); _rnd.shuffle(idx)
+        qs.append({'q': d['q'], 'o': [d['o'][i] for i in idx], 'c': idx.index(d['c']), 'e': d.get('e', ''), 'd': 1})
+    if not qs:
+        return ng_page('Repaso', "<section class='panel'><h2>¡Sin errores!</h2><p>Respondiste todo bien, no hay nada que repasar.</p><a href='/nakano-academy'>← Volver</a></section>")
+    return redirect('/academy/examen/' + ng_exam_new(ng_uid(), e['subject'], 'Repaso: ' + e['topic'], e['secs'], qs))
+
+@app.route('/api/academy/examen/<eid>')
+def ng_exam_api(eid):
+    if 'user' not in session: return jsonify({'error': 'Sesión requerida'}), 401
+    e = ng_exam_get(eid)
+    if not e: return jsonify({'error': 'No encontrado'}), 404
+    if e['state'] == 'done': return jsonify({'error': 'Examen ya terminado'}), 409
+    qs = json.loads(e['qs'])
+    return jsonify({'subject': e['subject'], 'topic': e['topic'], 'secs': e['secs'],
+                    'preguntas': [{'q': q['q'], 'o': q['o'], 'd': q['d']} for q in qs]})
+
+@app.route('/api/academy/examen/<eid>/terminar', methods=['POST'])
+def ng_exam_finish(eid):
+    if 'user' not in session: return jsonify({'error': 'Sesión requerida'}), 401
+    uid = ng_uid()
+    resp = (request.get_json(silent=True) or {}).get('respuestas', [])
+    if not isinstance(resp, list): resp = []
     with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r or r['host']!=ng_uid():return 'No autorizado',403
-        con.execute("UPDATE ng_rooms SET state='playing',current=0 WHERE code=?",(code,))
-    return redirect('/quiz/sala/'+code)
+        con.execute('BEGIN IMMEDIATE')
+        e = con.execute("SELECT * FROM ng_exams WHERE id=? AND uid=?", (eid, uid)).fetchone()
+        if not e: return jsonify({'error': 'No encontrado'}), 404
+        if e['state'] == 'done': return jsonify({'ok': True, 'ya': True})
+        qs = json.loads(e['qs'])
+        det, score = [], 0
+        for i, q in enumerate(qs):
+            r = resp[i] if i < len(resp) and isinstance(resp[i], dict) else {}
+            ch = r.get('op')
+            ch = ch if isinstance(ch, int) and not isinstance(ch, bool) and 0 <= ch < 4 else None
+            ok = (ch == q['c']); score += 1 if ok else 0
+            pasos = [str(x)[:300] for x in r['pasos']][:12] if isinstance(r.get('pasos'), list) else []
+            det.append({'q': q['q'], 'o': q['o'], 'c': q['c'], 'e': q['e'], 'op': ch, 'ok': ok, 'pasos': pasos})
+        con.execute("UPDATE ng_exams SET state='done',score=?,finished=?,detail=? WHERE id=?",
+                    (score, time.time(), json.dumps(det, ensure_ascii=False), eid))
+    return jsonify({'ok': True})
 
-@app.route('/api/quiz/<code>')
-def ng_quiz_state(code):
-    if 'user' not in session:return jsonify({'error':'Sesión requerida'}),401
-    with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r:return jsonify({'error':'Sala no encontrada'}),404
-        players=con.execute('SELECT name,score,total_ms FROM ng_players WHERE code=? ORDER BY score DESC,total_ms ASC',(code,)).fetchall()
-        qs=json.loads(r['questions']);idx=r['current'];q=qs[idx] if r['state']=='playing' and idx<len(qs) else None
-    return jsonify({'state':r['state'],'index':idx,'question':({'q':q['q'],'opts':q['opts']} if q else None),'players':[dict(p) for p in players]})
+@app.route('/academy/examen/<eid>/resultado')
+def ng_exam_result(eid):
+    if 'user' not in session: return redirect(url_for('login'))
+    e = ng_exam_get(eid)
+    if not e: return 'Examen no encontrado', 404
+    if e['state'] != 'done': return redirect('/academy/examen/' + eid)
+    det = json.loads(e['detail'] or '[]')
+    L = 'ABCD'; filas = ''
+    for i, d in enumerate(det, 1):
+        tu = L[d['op']] + ') ' + ng_safe(d['o'][d['op']]) if d['op'] is not None else 'Sin responder'
+        pasos = ''.join(f'<li>{ng_safe(p)}</li>' for p in d['pasos'] if p.strip())
+        filas += (f"<article class='item'><h3>{'✅' if d['ok'] else '❌'} {i}. {ng_safe(d['q'])}</h3>"
+                  f"<p>Tu respuesta: {tu}</p>" + ('' if d['ok'] else f"<p>Correcta: <b>{L[d['c']]}) {ng_safe(d['o'][d['c']])}</b></p>") +
+                  f"<p class='muted'>{ng_safe(d['e'])}</p>" + (f"<details><summary>Tus pasos</summary><ol>{pasos}</ol></details>" if pasos else '') + "</article>")
+    p = round(100 * e['score'] / e['total']) if e['total'] else 0
+    msg = '¡Excelente trabajo! 🌟' if p >= 85 else 'Muy bien, sigue así 💪' if p >= 60 else 'Vas avanzando. Repasa tus errores y vuelve a intentarlo 📘'
+    html = (f"<header class='top'><a href='/nakano-academy'>← Academy</a><h2>Resultado</h2><span></span></header>"
+            f"<section class='panel' style='text-align:center'><h2>{ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h2><h1 style='font-size:3rem;margin:6px 0'>{e['score']} / {e['total']}</h1><p>{p}% de aciertos · {msg}</p>"
+            f"<p>✅ Correctas: {e['score']} · ❌ Incorrectas: {e['total'] - e['score']}</p>"
+            f"<form method='post' action='/academy/examen/{eid}/repasar' style='display:inline'><button type='submit'>🔁 Repasar mis errores</button></form> <a class='pill' href='/nakano-academy'>Nuevo examen</a></section>"
+            f"<section class='panel'>{filas}</section>")
+    return ng_page('Resultado', html)
 
-@app.route('/api/quiz/<code>/answer',methods=['POST'])
-def ng_quiz_answer(code):
-    if 'user' not in session:return jsonify({'error':'Sesión requerida'}),401
-    ans=(request.json or {}).get('answer');uid=ng_uid()
-    with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r or r['state']!='playing':return jsonify({'error':'Partida no activa'}),400
-        p=con.execute('SELECT * FROM ng_players WHERE code=? AND uid=?',(code,uid)).fetchone()
-        if not p:return jsonify({'error':'No perteneces a la sala'}),403
-        qs=json.loads(r['questions']);idx=r['current'];q=qs[idx]
-        answers=json.loads(p['answers'])
-        if len(answers)<=idx:
-            correct=int(ans)==q['correct'];answers.append({'i':idx,'correct':correct,'ms':1000})
-            con.execute('UPDATE ng_players SET score=score+?,total_ms=total_ms+?,answers=? WHERE code=? AND uid=?',(int(correct),1000,json.dumps(answers),code,uid))
-        done=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=? AND json_array_length(answers)>?',(code,idx)).fetchone()['n']
-        total=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=?',(code,)).fetchone()['n']
-        if done>=total:
-            next_idx=idx+1
-            if next_idx>=len(qs):con.execute("UPDATE ng_rooms SET state='finished' WHERE code=?",(code,))
-            else:con.execute('UPDATE ng_rooms SET current=? WHERE code=?',(next_idx,code))
-    return jsonify({'ok':True})
+@app.route('/academy/examen/<eid>')
+def ng_exam_page(eid):
+    if 'user' not in session: return redirect(url_for('login'))
+    e = ng_exam_get(eid)
+    if not e: return 'Examen no encontrado', 404
+    if e['state'] == 'done': return redirect('/academy/examen/' + eid + '/resultado')
+    teclas = json.dumps(NG_KEYS, ensure_ascii=False).replace('{{', '{ {').replace('{%', '{ %').replace('</', '<\\/')
+    body = '''<header class="top"><a href="/nakano-academy" onclick="return confirm('Si sales ahora el examen queda sin terminar. ¿Salir?')">← Salir</a><h2 id="xTit">Examen</h2><span class="pill" id="xTime">--</span></header>
+<div class="bar" style="margin-bottom:14px"><i id="xProg" style="width:0"></i></div>
+<section class="panel" id="xBox"><p>Cargando examen…</p></section>
+<style>.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px}.opt.sel{background:#2a7a4b;border-color:#8fe0ae;color:#fff}.kbd button{margin:2px;padding:6px 10px;min-width:38px}.ktabs button{margin:2px;padding:5px 9px;font-size:13px}.ktabs button.on{background:#2a7a4b;color:#fff}#tip{position:fixed;z-index:100000;background:#000d;color:#fff;border:1px solid #8dbce9;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none;display:none;max-width:240px}.step{display:flex;gap:6px;margin:5px 0;align-items:center}.step input{flex:1;margin:0}</style>
+<div id="tip"></div>
+<script>
+(()=>{
+const EID="__EID__", KEYS=__KEYS__;
+let P=[],i=0,t0=0,timer=null,resp=[],secs=60,focus=null,tab=Object.keys(KEYS)[0];
+const box=document.getElementById('xBox'),tip=document.getElementById('tip');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('/api/academy/examen/'+EID).then(r=>r.json()).then(d=>{
+  if(d.error){box.innerHTML='<p>'+esc(d.error)+'</p>';return}
+  P=d.preguntas;secs=d.secs;document.getElementById('xTit').textContent=d.subject+' · '+d.topic;
+  resp=P.map(()=>({op:null,pasos:['']}));show();
+}).catch(()=>{box.innerHTML='<p>No pude cargar el examen. Recarga la página.</p>'});
+function stop(){clearInterval(timer)}
+function show(){
+  stop();const q=P[i];t0=Date.now();
+  const R=resp[i];
+  document.getElementById('xProg').style.width=Math.round(100*i/P.length)+'%';
+  box.innerHTML='<p class="muted">Pregunta '+(i+1)+' de '+P.length+' · nivel '+q.d+'</p><h3>'+esc(q.q)+'</h3>'+
+   q.o.map((o,k)=>'<button class="opt'+(R.op===k?' sel':'')+'" data-k="'+k+'"><b>'+'ABCD'[k]+')</b> '+esc(o)+'</button>').join('')+
+   '<h4>Tus pasos (opcional)</h4><div id="steps"></div><button type="button" id="addStep">+ Nuevo paso</button>'+
+   '<div class="ktabs" id="ktabs" style="margin-top:12px"></div><div class="kbd" id="kbd"></div>'+
+   '<div class="row" style="margin-top:14px"><button id="nx">'+(i==P.length-1?'Terminar examen':'Siguiente →')+'</button><button id="fin" style="background:#7a2a2a;color:#fff">Terminar examen ahora</button></div>';
+  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{R.op=+b.dataset.k;box.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')});
+  drawSteps();drawKeys();
+  document.getElementById('addStep').onclick=()=>{readSteps();R.pasos.push('');drawSteps()};
+  document.getElementById('nx').onclick=next;
+  document.getElementById('fin').onclick=()=>{if(confirm('¿Terminar el examen ahora? Lo que no respondiste cuenta como incorrecto.'))finish()};
+  if(secs>0){tick();timer=setInterval(tick,500)}else document.getElementById('xTime').textContent='Sin límite';
+}
+function tick(){const l=Math.max(0,secs-Math.floor((Date.now()-t0)/1000));document.getElementById('xTime').textContent='⏱ '+l+' s';if(l<=0){stop();next()}}
+function readSteps(){const R=resp[i];const f=[...box.querySelectorAll('#steps input')];if(f.length)R.pasos=f.map(x=>x.value)}
+function drawSteps(){const R=resp[i];const s=document.getElementById('steps');
+  s.innerHTML=R.pasos.map((p,k)=>'<div class="step"><b>'+(k+1)+'.</b><input value="'+esc(p)+'" placeholder="Escribe un paso"></div>').join('');
+  s.querySelectorAll('input').forEach(x=>{x.onfocus=()=>focus=x;x.oninput=readSteps});focus=s.querySelector('input')}
+function drawKeys(){
+  const tb=document.getElementById('ktabs'),kb=document.getElementById('kbd');
+  tb.innerHTML=Object.keys(KEYS).map(k=>'<button type="button" class="'+(k===tab?'on':'')+'" data-t="'+esc(k)+'">'+esc(k)+'</button>').join('');
+  tb.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;drawKeys()});
+  kb.innerHTML=KEYS[tab].map((k,j)=>'<button type="button" data-j="'+j+'">'+esc(k[0])+'</button>').join('');
+  kb.querySelectorAll('button').forEach(b=>{const k=KEYS[tab][+b.dataset.j];
+    const show=ev=>{const r=b.getBoundingClientRect();tip.innerHTML='<b>'+esc(k[1])+'</b><br>Ej: '+esc(k[2]);tip.style.display='block';tip.style.left=Math.max(4,Math.min(r.left,innerWidth-250))+'px';tip.style.top=(r.top-56)+'px'};
+    b.onmouseenter=show;b.onmouseleave=()=>tip.style.display='none';
+    b.onclick=()=>{show();setTimeout(()=>tip.style.display='none',1800);ins(k[0])}});
+}
+const PARES={'( )':'()','[ ]':'[]','{ }':'{}','" "':'""',"' '":"''",'« »':'«»'};
+function ins(s){const x=focus||box.querySelector('#steps input');if(!x)return;x.focus();
+  let a=x.selectionStart,b=x.selectionEnd;if(a==null){a=b=x.value.length}
+  const par=PARES[s];const txt=par||s;
+  x.value=x.value.slice(0,a)+txt+x.value.slice(b);const pos=a+(par?1:txt.length);x.setSelectionRange(pos,pos);readSteps()}
+function next(){readSteps();stop();if(i>=P.length-1)finish();else{i++;show()}}
+function finish(){readSteps();stop();box.innerHTML='<p>Corrigiendo…</p>';
+  fetch('/api/academy/examen/'+EID+'/terminar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({respuestas:resp})})
+   .then(r=>r.json()).then(d=>{if(d.ok)location.href='/academy/examen/'+EID+'/resultado';else box.innerHTML='<p>'+esc(d.error||'Error')+'</p>'})
+   .catch(()=>{box.innerHTML='<p>No se pudo enviar. Revisa tu conexión y recarga.</p>'})}
+})();
+</script>'''.replace('__EID__', eid).replace('__KEYS__', teclas)
+    return ng_page('Examen', body)
 
-# El arranque siempre muestra selector; la IA se abre desde la tarjeta correspondiente.
 
 @app.route('/')
 def home_selector():
