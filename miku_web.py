@@ -1873,6 +1873,10 @@ HTML_SELECTOR = r"""
     <title>Project Nakano: Genesis</title>
     <style>
         *{box-sizing:border-box;margin:0;padding:0}
+        #loading-screen{position:fixed;inset:0;width:100%;height:100dvh;background:#0f0f1a url('/static/carga.png') center/cover no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .8s ease}
+        @media(orientation:landscape){ #loading-screen{background-image:url('/static/carga_pc.png')}}
+        #loading-screen.hidden{opacity:0;pointer-events:none}.petalos-container{position:absolute;inset:0;overflow:hidden;pointer-events:none}.petalo{position:absolute;top:-10%;width:15px;height:15px;background:#ffb7c5;border-radius:15px 0 15px 0;opacity:.8;animation:caer 9s linear infinite}.petalo:nth-child(1){left:10%;animation-delay:0s}.petalo:nth-child(2){left:25%;animation-delay:2s}.petalo:nth-child(3){left:40%;animation-delay:4s}.petalo:nth-child(4){left:55%;animation-delay:1s}.petalo:nth-child(5){left:70%;animation-delay:5s}.petalo:nth-child(6){left:85%;animation-delay:3s}.petalo:nth-child(7){left:50%;animation-delay:6s}.petalo:nth-child(8){left:95%;animation-delay:2s}@keyframes caer{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.9}100%{transform:translateY(115vh) rotate(360deg);opacity:0}}
+        .barra-carga-container{position:absolute;bottom:4%;width:60%;max-width:400px;height:15px;background:#ffffff1a;border-radius:20px;border:2px solid #4aa3df;overflow:hidden;box-shadow:0 0 15px #4aa3df;z-index:2}.barra-carga{width:0;height:100%;background:linear-gradient(90deg,#00d2ff,#fff,#00d2ff);transition:width .1s}.texto-porcentaje{position:absolute;bottom:8%;color:white;font-weight:bold;font-size:1.2rem;text-shadow:0 0 8px #000;z-index:3}
         html,body{width:100%;min-height:100%;font-family:'Segoe UI',Arial,sans-serif}
         body{min-height:100vh;min-height:100dvh;overflow:hidden;color:#f4f8ff;background:radial-gradient(ellipse at 50% 110%,#18365c 0%,#0b1d36 48%,#040b18 100%)}
         .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
@@ -1885,6 +1889,7 @@ HTML_SELECTOR = r"""
         .screen{position:relative;z-index:1;min-height:100vh;min-height:100dvh;width:100%;display:flex;flex-direction:column;padding:26px clamp(18px,5vw,70px) 22px}
         .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
         .brand{font-size:clamp(1rem,2vw,1.35rem);font-weight:800;letter-spacing:.16em;color:#f4f8ff;text-shadow:0 0 18px rgba(140,195,255,.35)}
+        .selector-gear{position:absolute;right:clamp(185px,20vw,300px);top:25px}.selector-gear button{width:42px;height:42px;border-radius:50%;border:1px solid #aac9e8;background:#102844;color:#fff;font-size:22px;cursor:pointer}.selector-gear div{display:none;position:absolute;right:0;top:48px;min-width:160px;padding:10px;background:#071a30;border:1px solid #7698ba;border-radius:12px}.selector-gear div.open{display:grid;gap:8px}.selector-gear a{color:white;text-decoration:none;padding:7px}@media(max-width:700px){.selector-gear{right:155px;top:16px}}
         .profile-wrap{position:relative}
         .profile-button{display:flex;align-items:center;gap:10px;padding:7px 12px 7px 7px;border:1px solid rgba(204,226,255,.55);border-radius:999px;background:transparent;color:#f4f8ff;cursor:pointer;transition:.2s}
         .profile-button:hover,.profile-button[aria-expanded="true"]{border-color:#fff;background:rgba(255,255,255,.07)}
@@ -1898,8 +1903,8 @@ HTML_SELECTOR = r"""
         .intro h1{font-size:clamp(2rem,5vw,3.25rem);letter-spacing:.04em;font-weight:700;text-shadow:0 0 24px rgba(157,203,255,.35)}
         .intro p{margin-top:12px;font-size:clamp(.95rem,2vw,1.12rem);color:#c9d9ef;letter-spacing:.04em}
         .spaces{width:min(100%,1050px);margin:0 auto auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2.5vw,26px)}
-        .space-card{min-height:190px;padding:25px 15px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:17px;text-align:center;text-decoration:none;color:#f7faff;border:1px solid rgba(215,232,255,.65);border-radius:18px;background:transparent;backdrop-filter:blur(2px);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
-        .space-card:hover{transform:translateY(-6px);border-color:#fff;box-shadow:0 0 22px rgba(159,205,255,.18);background:rgba(255,255,255,.035)}
+        .space-card{position:relative;overflow:hidden;min-height:205px;padding:25px 15px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:17px;text-align:center;text-decoration:none;color:#f7faff;border:1px solid rgba(215,232,255,.65);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.012));backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 35px rgba(0,0,0,.16);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+        .space-card:hover{transform:translateY(-8px) scale(1.015);border-color:#fff;box-shadow:0 0 22px rgba(159,205,255,.18);background:rgba(255,255,255,.035)}
         .space-card:focus-visible,.profile-button:focus-visible{outline:3px solid #a9d5ff;outline-offset:4px}
         .space-icon{width:58px;height:58px;display:grid;place-items:center;color:#e8f3ff;filter:drop-shadow(0 0 9px rgba(174,215,255,.25))}
         .space-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -1913,11 +1918,14 @@ HTML_SELECTOR = r"""
     </style>
 </head>
 <body>
-    <div id="selectorLoading" style="position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#071426 url('/static/carga_pc.png') center/cover no-repeat;transition:opacity .7s ease"><div style="width:min(72vw,340px);text-align:center;color:white;text-shadow:0 2px 8px #000"><div style="font-size:1.1rem;letter-spacing:.18em;font-weight:800">PROJECT NAKANO</div><div style="height:9px;border:1px solid #a8d8ff;border-radius:20px;margin-top:22px;overflow:hidden;background:#ffffff22"><div id="selectorLoadBar" style="height:100%;width:0;background:linear-gradient(90deg,#42c9ff,#fff);transition:width .12s"></div></div><p id="selectorLoadText" style="margin-top:9px">Cargando… 0%</p></div></div>
+    <div id="loading-screen">
+      <div class="petalos-container"><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div></div>
+      <div class="texto-porcentaje" id="texto-porcentaje">0%</div><div class="barra-carga-container"><div class="barra-carga" id="mi-barra"></div></div>
+    </div>
     <div class="sky" aria-hidden="true"><div class="stars" id="stars"></div><div id="comets"></div></div>
     <main class="screen">
         <header class="topbar">
-            <div class="brand">PROJECT NAKANO</div>
+            <div class="brand">PROJECT NAKANO</div><div class="selector-gear"><button id="selectorGear" aria-label="Configuración">⚙️</button><div id="selectorGearMenu"><a href="/perfil">Mi perfil</a><a href="/configuracion">Configuración y reportes</a><a href="/logout">Cerrar sesión</a></div></div>
             <div class="profile-wrap">
                 <button class="profile-button" id="profileButton" type="button" aria-expanded="false" aria-controls="profileMenu">
                     <span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span>
@@ -1952,8 +1960,8 @@ HTML_SELECTOR = r"""
     </main>
     <script>
         (() => {
-            const loading=document.getElementById('selectorLoading'),bar=document.getElementById('selectorLoadBar'),label=document.getElementById('selectorLoadText');
-            let pct=0;const tick=setInterval(()=>{pct=Math.min(100,pct+Math.ceil(Math.random()*13));bar.style.width=pct+'%';label.textContent='Cargando… '+pct+'%';if(pct>=100){clearInterval(tick);setTimeout(()=>{loading.style.opacity='0';setTimeout(()=>loading.remove(),750)},180)}},95);
+            const loading=document.getElementById('loading-screen'),bar=document.getElementById('mi-barra'),label=document.getElementById('texto-porcentaje');
+            let pct=0;const tick=setInterval(()=>{pct=Math.min(100,pct+Math.ceil(Math.random()*7));bar.style.width=pct+'%';label.textContent=pct+'%';if(pct>=100){clearInterval(tick);setTimeout(()=>loading.classList.add('hidden'),250)}},75);
             const stars = document.getElementById('stars');
             const comets = document.getElementById('comets');
             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1987,6 +1995,7 @@ HTML_SELECTOR = r"""
                 }, 2000 + Math.random() * 3000);
             }
             programarCometa();
+            const selectorGear=document.getElementById('selectorGear'),selectorGearMenu=document.getElementById('selectorGearMenu');selectorGear.addEventListener('click',()=>selectorGearMenu.classList.toggle('open'));
             const profileButton = document.getElementById('profileButton');
             const profileMenu = document.getElementById('profileMenu');
             profileButton.addEventListener('click', () => {
@@ -2509,6 +2518,8 @@ def index():
     is_admin = (session.get('user_id') == ADMIN_EMAIL)
     reportes_nuevos = len([r for r in REPORTES_USUARIOS if not r.get('leido')])
     csrf_token = generate_csrf()
+    settings_ai = """<div id="nakano-ai-gear" style="position:fixed;right:18px;top:16px;z-index:99999"><button id="nakanoAiGearBtn" title="Configuración" style="width:44px;height:44px;border-radius:50%;font-size:22px;background:#17385d;color:white;border:1px solid #8dbce9;cursor:pointer">⚙️</button><div id="nakanoAiGearMenu" style="display:none;position:absolute;right:0;top:50px;width:205px;padding:12px;background:#0b1e35;border:1px solid #6688ad;border-radius:13px"><a style="display:block;color:white;padding:8px" href="/selector">Cambiar perfil</a><a style="display:block;color:white;padding:8px" href="/configuracion">Configuración y reportes</a><button onclick="document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')">☀️ Modo claro</button><button onclick="document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')">🌙 Modo oscuro</button></div></div><script>(()=>{let b=document.getElementById('nakanoAiGearBtn'),m=document.getElementById('nakanoAiGearMenu');b.onclick=()=>m.style.display=m.style.display==='block'?'none':'block';let t=localStorage.getItem('nakanoTheme');if(t)document.documentElement.dataset.theme=t})();</script>"""
+    HTML = HTML.replace('</body>', settings_ai + '</body>')
     return render_template_string(HTML, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
 
 @app.route('/login')
@@ -4508,8 +4519,8 @@ def ng_init_db():
         ''')
         items = [
           ('hair2','Cabello castaño','hair',35,'hair2','💇'),('hair3','Cabello azul','hair',55,'hair3','💙'),('hair4','Cabello rosa','hair',55,'hair4','🌸'),
-          ('outfit2','Chaqueta escolar','outfit',60,'outfit2','🧥'),('outfit3','Uniforme deportivo','outfit',75,'outfit3','👕'),('outfit4','Traje elegante','outfit',100,'outfit4','🎀'),
-          ('acc1','Lentes','accessory',25,'glasses','👓'),('acc2','Lazo','accessory',30,'bow','🎀'),('acc3','Corona','accessory',90,'crown','👑'),
+          ('outfit2','Sudadera azul','outfit',35,'outfit2','🧥'),('outfit3','Conjunto rosa','outfit',45,'outfit3','👚'),('outfit4','Conjunto verde','outfit',45,'outfit4','👕'),('outfit5','Conjunto amarillo','outfit',55,'outfit5','🌼'),
+          ('acc1','Lentes','accessory',25,'glasses','👓'),('acc2','Lazo','accessory',30,'bow','🎀'),('acc3','Broche estrella','accessory',20,'star','⭐'),
           ('emote2','Victoria alegre','emote',45,'cheer','🙌'),('emote3','Saludo especial','emote',35,'wave','👋'),('emote4','Celebración','emote',65,'jump','✨')]
         con.executemany('INSERT OR IGNORE INTO ng_items VALUES(?,?,?,?,?,?)', items)
 ng_init_db()
@@ -4535,27 +4546,63 @@ NG_BASE = '''<style>
 
 def ng_page(title, body):
     token = generate_csrf()
+    settings = """<div id="nakano-settings"><button id="gearBtn" aria-label="Configuración" title="Configuración">⚙️</button><div id="gearMenu"><b>Configuración</b><a href="/selector">Cambiar perfil</a><a href="/configuracion">Configuración y reportes</a><button type="button" onclick="document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')">☀️ Modo claro</button><button type="button" onclick="document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')">🌙 Modo oscuro</button></div></div><style>#nakano-settings{position:fixed;right:18px;top:16px;z-index:9999}#gearBtn{width:44px;height:44px;border-radius:50%;font-size:22px;background:#17385d;border:1px solid #8dbce9;box-shadow:0 5px 18px #0005}#gearMenu{display:none;position:absolute;right:0;top:52px;width:205px;padding:13px;background:#0b1e35;border:1px solid #6688ad;border-radius:14px;box-shadow:0 12px 30px #0007}#gearMenu.open{display:grid;gap:8px}#gearMenu a,#gearMenu button{display:block;text-decoration:none;text-align:left;padding:9px;border-radius:8px;color:#fff;background:#17385d;border:1px solid #597999;font-size:14px}html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel,html[data-theme=light] #gearMenu{background:#fff;color:#172b43}html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff;color:#172b43}</style><script>(()=>{const b=document.getElementById('gearBtn'),m=document.getElementById('gearMenu');b.addEventListener('click',()=>m.classList.toggle('open'));document.addEventListener('click',e=>{if(!e.target.closest('#nakano-settings'))m.classList.remove('open')});const t=localStorage.getItem('nakanoTheme');if(t)document.documentElement.dataset.theme=t})();</script>"""
+    body = body + settings
     shell = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="__TOKEN__"><title>__TITLE__</title>__BASE__</head><body><main class="wrap">__BODY__</main><script>(()=>{const t=document.querySelector("meta[name='csrf-token']").content;document.querySelectorAll("form[method=post],form:not([method])").forEach(f=>{const i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i)});const oldFetch=window.fetch;window.fetch=(url,opts={})=>{opts.headers=Object.assign({},opts.headers||{}, {"X-CSRFToken":t});return oldFetch(url,opts)};})();</script></body></html>"""
     return render_template_string(shell.replace("__TOKEN__", token).replace("__TITLE__", title).replace("__BASE__", NG_BASE).replace("__BODY__", body))
+
+@app.route('/configuracion', methods=['GET','POST'])
+def ng_settings_page():
+    if 'user' not in session: return redirect(url_for('login'))
+    if request.method=='POST':
+        message=request.form.get('message','').strip()
+        if not message: return 'Escribe el problema antes de enviarlo.',400
+        REPORTES_USUARIOS.append({'usuario':str(session.get('user',{}).get('email','Usuario')),'mensaje':message[:2000],'fecha':time.strftime('%Y-%m-%d %H:%M:%S'),'leido':False})
+        return redirect('/configuracion?sent=1')
+    sent=request.args.get('sent')=='1'
+    admin_link='<a href="/admin">Panel de administración</a>' if session.get('user_id')==ADMIN_EMAIL else ''
+    body="""<header class='top'><a href='/selector'>← Selector</a><h2>⚙️ Configuración</h2><a href='/perfil'>Mi perfil</a></header><section class='panel'><h3>Apariencia</h3><p class='muted'>Elige el modo que prefieras. Se guarda en este navegador.</p><div class='row'><button type='button' onclick=\"document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')\">☀️ Modo claro</button><button type='button' onclick=\"document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')\">🌙 Modo oscuro</button></div>"""+admin_link+"""</section><section class='panel'><h3>Reportar un problema</h3>"""+('<p>Reporte enviado. Gracias por ayudarnos a mejorar.</p>' if sent else '')+"""<form method='post'><textarea name='message' required maxlength='2000' placeholder='Describe el error que encontraste...'></textarea><button>Enviar reporte</button></form></section><style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel{background:#fff;color:#172b43}html[data-theme=light] textarea{background:#fff;color:#172b43}</style>"""
+    return ng_page('Configuración',body)
+
+def ng_avatar_svg(p, size=220):
+    # SVG chibi original, built from editable vector layers; safe enumerated styles only.
+    skins={'skin1':'#f4c7a1','skin2':'#d99a70','skin3':'#f0d2b5'}
+    hairs={'hair1':'#30243a','hair2':'#6b3e2b','hair3':'#315f9b','hair4':'#b85b83'}
+    outfits={'outfit1':('#f4f0e8','#d66b75'),'outfit2':('#e9f2ff','#567bb4'),'outfit3':('#f4d8e7','#8b5ca8'),'outfit4':('#e8f0e8','#548c75'),'outfit5':('#fff0c9','#d49a45')}
+    skin=skins.get(p.get('skin'),'#f4c7a1'); hair=hairs.get(p.get('hair'),'#30243a'); shirt,pants=outfits.get(p.get('outfit'),outfits['outfit1'])
+    accessory=p.get('accessory','none'); extra=''
+    if accessory=='bow': extra='<path d="M145 44 Q160 24 168 45 Q158 59 145 44 M145 44 Q127 24 121 45 Q131 59 145 44" fill="#f28bad" stroke="#542c48" stroke-width="3"/>'
+    elif accessory=='glasses': extra='<g fill="none" stroke="#493b55" stroke-width="3"><circle cx="105" cy="105" r="15"/><circle cx="145" cy="105" r="15"/><path d="M120 105h10"/></g>'
+    elif accessory=='star': extra='<path d="m165 65 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#ffd45e" stroke="#6a4c20" stroke-width="2"/>'
+    emote={'wave':'👋','cheer':'★','jump':'✦'}.get(p.get('emote'),'')
+    return f'''<svg class="chibi-avatar" viewBox="0 0 250 330" role="img" aria-label="Avatar chibi 2D" xmlns="http://www.w3.org/2000/svg"><ellipse cx="125" cy="310" rx="67" ry="10" fill="#101c32" opacity=".13"/><path d="M91 237 85 292q0 12 14 12h17l8-61 M159 237l7 55q1 12-13 12h-17l-7-61" fill="{pants}" stroke="#47364a" stroke-width="5" stroke-linejoin="round"/><path d="M84 295h28q8 0 9 11H78q-4-7 6-11 M140 295h28q10 0 8 11h-40q-3-7 4-11" fill="#f7f4ef" stroke="#47364a" stroke-width="4"/><path d="M82 163q-23 2-27 28l-9 47q-2 12 10 15 10 2 14-9l15-39 M168 163q23 2 27 28l9 47q2 12-10 15-10 2-14-9l-15-39" fill="{skin}" stroke="#47364a" stroke-width="5" stroke-linecap="round"/><path d="M82 158q43-24 86 0l18 79q-61 35-122 0z" fill="{shirt}" stroke="#47364a" stroke-width="5"/><path d="M111 176q14 12 28 0l-5 17h-18z" fill="{pants}"/><path d="M125 36q-58 0-62 66l5 50q3 28 24 40l9-31h49l9 31q24-13 27-42l4-50q-5-64-65-64" fill="{hair}" stroke="#47364a" stroke-width="5"/><ellipse cx="125" cy="112" rx="53" ry="62" fill="{skin}" stroke="#47364a" stroke-width="5"/><path d="M73 103q-5-63 54-65 52 0 54 56-26-17-35-36-24 27-73 30z" fill="{hair}" stroke="#47364a" stroke-width="5"/><path d="M94 115q9-9 18 0 M139 115q9-9 18 0" fill="none" stroke="#47364a" stroke-width="4" stroke-linecap="round"/><ellipse cx="105" cy="130" rx="6" ry="9" fill="#47364a"/><ellipse cx="146" cy="130" rx="6" ry="9" fill="#47364a"/><path d="M118 151q8 8 16 0" fill="none" stroke="#b85b70" stroke-width="3" stroke-linecap="round"/><ellipse cx="86" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/><ellipse cx="164" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/>{extra}<text x="203" y="78" font-size="25" fill="#f5c85b">{emote}</text></svg>'''
 
 @app.route('/perfil')
 def ng_profile_page():
     if 'user' not in session: return redirect(url_for('login'))
     p=ng_profile(); user=session.get('user',{}); name=escape(str(user.get('name','Usuario')))
-    acc={'none':'','glasses':'👓','bow':'🎀','crown':'👑'}.get(p['accessory'],''); hair={'hair1':'🖤','hair2':'🤎','hair3':'💙','hair4':'🩷'}.get(p['hair'],'🖤'); outfit={'outfit1':'👕','outfit2':'🧥','outfit3':'🥋','outfit4':'🎀'}.get(p['outfit'],'👕')
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>Mi perfil</h2><span class="pill coin">🪙 {p['coins']} monedas</span></header>
-    <section class="panel grid"><div><div class="avatar-big" id="avatar"><div style="text-align:center;line-height:1.12"><div style="font-size:30px">{hair} {acc}</div><div>🙂</div><div style="font-size:36px">{outfit}</div></div></div><h2 style="text-align:center">{name}</h2><p class="muted" style="text-align:center">Tu avatar se comparte en los tres espacios.</p><div class="row"><a href="#editor">Personalizar avatar</a><a href="#tienda">Tienda</a></div></div><div><h3>Tu inventario</h3><p>Cabello: {escape(p['hair'])}</p><p>Vestimenta: {escape(p['outfit'])}</p><p>Accesorio: {escape(p['accessory'])}</p><p>Emote equipado: {escape(p['emote'])}</p><p class="muted">Las monedas se ganan completando actividades de Academy.</p></div></section>
-    <section class="panel" id="editor"><h2>Personalizar avatar</h2><form method="post" action="/perfil/equipar"><label>Cabello</label><select name="hair"><option value="hair1">Original</option><option value="hair2">Castaño</option><option value="hair3">Azul</option><option value="hair4">Rosa</option></select><label>Vestimenta</label><select name="outfit"><option value="outfit1">Básica</option><option value="outfit2">Chaqueta escolar</option><option value="outfit3">Uniforme deportivo</option><option value="outfit4">Traje elegante</option></select><label>Accesorio</label><select name="accessory"><option value="none">Ninguno</option><option value="glasses">Lentes</option><option value="bow">Lazo</option><option value="crown">Corona</option></select><label>Emote</label><select name="emote"><option value="wave">Saludo</option><option value="cheer">Victoria alegre</option><option value="jump">Celebración</option></select><button>Guardar cambios</button></form></section>
-    <section class="panel" id="tienda"><h2>🛍️ Tiendita</h2><p class="muted">Compra artículos con las monedas que ganaste. Los artículos comprados quedan en tu inventario.</p><div class="grid" id="items">Cargando tienda…</div></section>
-    <p><a href="/selector">Volver a los espacios</a></p>
-    <script>fetch('/api/tienda').then(r=>r.json()).then(d=>{{document.getElementById('items').innerHTML=d.items.map(i=>`<article class="item"><div style="font-size:28px">${{i.emoji}}</div><h3>${{i.name}}</h3><p class="coin">🪙 ${{i.price}}</p><button onclick="buy('${{i.id}}')">Comprar</button></article>`).join('')}});async function buy(id){{let r=await fetch('/api/tienda/comprar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{id}})}});let d=await r.json();alert(d.message);if(d.ok)location.reload()}}</script>'''
+    owned=set(json.loads(p['inventory']))
+    with ng_db() as con: items=[dict(x) for x in con.execute('SELECT * FROM ng_items ORDER BY kind,price').fetchall()]
+    categories={'outfit':'Vestimentas','accessory':'Accesorios','emote':'Emotes','hair':'Peinados'}
+    cards=''.join(f'''<article class="item"><div class="shop-emoji">{escape(i['emoji'])}</div><h3>{escape(i['name'])}</h3><p class="muted">{categories.get(i['kind'],'Artículo')}</p><p class="coin">💲 {i['price']}</p>{('<span class="owned">En tu inventario</span>' if i['value'] in owned else f'<button type="button" onclick="buyItem(\'{i["id"]}\')">Comprar</button>')}</article>''' for i in items)
+    options=lambda kind,current: ''.join(f'<option value="{v}" {"selected" if current==v else ""}>{label}</option>' for v,label in kind)
+    outfits=[('outfit1','Ropa casual inicial'),('outfit2','Sudadera azul'),('outfit3','Conjunto rosa'),('outfit4','Conjunto verde'),('outfit5','Conjunto amarillo')]
+    hairs=[('hair1','Cabello oscuro'),('hair2','Cabello castaño'),('hair3','Cabello azul'),('hair4','Cabello rosa')]
+    accessories=[('none','Sin accesorio'),('glasses','Lentes'),('bow','Lazo'),('star','Broche estrella')]
+    emotes=[('wave','Saludo'),('cheer','Victoria'),('jump','Celebración')]
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>Mi perfil</h2><span class="pill coin">💲 {p['coins']} monedas</span></header>
+    <section class="panel profile-grid"><div class="profile-avatar-area"><div class="avatar-stage" id="avatarStage">{ng_avatar_svg(p)}</div><h2>{name}</h2><p class="muted">Tu personaje 2D se comparte en Nakano AI, Quiz Arena y Nakano Academy.</p><div class="row"><a class="shop-link" href="#editor">Personalizar</a><a class="shop-link" href="#tienda">🛍️ Tiendita</a></div></div><div><h3>Tu inventario</h3><p>Peinado: {dict(hairs).get(p['hair'], 'Oscuro')}</p><p>Vestimenta: {dict(outfits).get(p['outfit'], 'Casual')}</p><p>Accesorio: {dict(accessories).get(p['accessory'], 'Ninguno')}</p><p>Emote equipado: {dict(emotes).get(p['emote'], 'Saludo')}</p><p class="muted">Completa actividades de Academy para conseguir 💲 monedas.</p></div></section>
+    <section class="panel" id="editor"><h2>Personaliza tu avatar</h2><p class="muted">Elige solamente artículos que ya tengas. Los cambios se guardan en tu perfil.</p><form method="post" action="/perfil/equipar"><label>Peinado</label><select name="hair">{options(hairs,p['hair'])}</select><label>Vestimenta</label><select name="outfit">{options(outfits,p['outfit'])}</select><label>Accesorio</label><select name="accessory">{options(accessories,p['accessory'])}</select><label>Emote</label><select name="emote">{options(emotes,p['emote'])}</select><button>Guardar avatar</button></form></section>
+    <section class="panel" id="tienda"><h2>🛍️ Tiendita</h2><p class="muted">Cinco atuendos iniciales y artículos adicionales. Compra con tus monedas 💲; cada artículo queda guardado en tu inventario.</p><div class="grid">{cards}</div></section><p><a href="/selector">Volver a los espacios</a></p>
+    <style>.profile-grid{{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}}.profile-avatar-area{{text-align:center}}.avatar-stage{{width:min(100%,300px);margin:0 auto 12px;padding:12px;border:1px solid #6f91b2;border-radius:24px;background:radial-gradient(circle at 50% 20%,#315174,#10243d 75%);}}.chibi-avatar{{display:block;width:100%;height:auto;max-height:340px}}.shop-link{{display:inline-block;text-align:center;padding:10px 14px;border:1px solid #8dbce9;border-radius:12px;text-decoration:none;background:#17385d;color:#fff}}.shop-emoji{{font-size:42px;text-align:center}}.owned{{display:block;padding:10px;text-align:center;color:#9ee5bd}}.item{{background:#102944}}.item h3{{text-align:center}}.item .coin{{text-align:center}}.item button{{width:100%}}@media(max-width:680px){{.profile-grid{{grid-template-columns:1fr}}}}</style>
+    <script>async function buyItem(id){{const r=await fetch('/api/tienda/comprar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{id}})}});const d=await r.json();alert(d.message);if(d.ok)location.reload()}}</script>'''
     return ng_page('Mi perfil',html)
 
 @app.route('/perfil/equipar',methods=['POST'])
 def ng_equip():
     if 'user' not in session:return redirect(url_for('login'))
     uid=ng_uid(); p=ng_profile(uid)
-    allowed={'hair':{'hair1','hair2','hair3','hair4'},'outfit':{'outfit1','outfit2','outfit3','outfit4'},'accessory':{'none','glasses','bow','crown'},'emote':{'wave','cheer','jump'}}
+    allowed={'hair':{'hair1','hair2','hair3','hair4'},'outfit':{'outfit1','outfit2','outfit3','outfit4','outfit5'},'accessory':{'none','glasses','bow','star'},'emote':{'wave','cheer','jump'}}
     inventory=set(json.loads(p['inventory']))
     vals={k:request.form.get(k,p[k]) for k in allowed}
     mapping={'hair':vals['hair'],'outfit':vals['outfit'],'accessory':vals['accessory'],'emote':vals['emote']}
@@ -4590,7 +4637,7 @@ def ng_academy():
     uid=ng_uid()
     with ng_db() as con: courses=con.execute('SELECT * FROM ng_courses WHERE uid=? ORDER BY created DESC',(uid,)).fetchall()
     cards=''.join(f'''<article class="item"><h3>{escape(c['subject'])}</h3><p>{c['days']} días · {c['progress']} actividades completadas</p><a href="/academy/curso/{c['id']}">Abrir aprendizaje</a></article>''' for c in courses) or '<p class="muted">Todavía no tienes planes de aprendizaje.</p>'
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><a class="pill coin" href="/perfil">🪙 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crea tu plan de aprendizaje</h2><p class="muted">Elige un curso y la cantidad de días. Las actividades se guardan en tu cuenta.</p><form method="post" action="/academy/crear"><label>¿Qué quieres aprender?</label><input name="subject" required maxlength="70" placeholder="Ej. Matemáticas, física, biología…"><label>Duración</label><select name="days"><option>5</option><option selected>7</option><option>10</option><option>15</option><option>20</option><option>30</option></select><button>Crear mi plan</button></form></section><section class="panel"><h2>Mis aprendizajes</h2><div class="grid">{cards}</div></section>'''
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crea tu plan de aprendizaje</h2><p class="muted">Elige un curso y la cantidad de días. Las actividades se guardan en tu cuenta.</p><form method="post" action="/academy/crear"><label>¿Qué quieres aprender?</label><input name="subject" required maxlength="70" placeholder="Ej. Matemáticas, física, biología…"><label>Duración</label><select name="days"><option>5</option><option selected>7</option><option>10</option><option>15</option><option>20</option><option>30</option></select><button>Crear mi plan</button></form></section><section class="panel"><h2>Mis aprendizajes</h2><div class="grid">{cards}</div></section>'''
     return ng_page('Nakano Academy',html)
 
 @app.route('/academy/crear',methods=['POST'])
@@ -4608,7 +4655,7 @@ def ng_course(cid):
     with ng_db() as con:c=con.execute('SELECT * FROM ng_courses WHERE id=? AND uid=?',(cid,ng_uid())).fetchone()
     if not c:return 'Curso no encontrado',404
     day=min(c['progress']+1,c['days']);subject=escape(c['subject'])
-    html=f'''<header class="top"><a href="/nakano-academy">← Mis cursos</a><span class="pill coin">🪙 {ng_profile()['coins']}</span></header><section class="panel"><h2>{subject}</h2><p>Día {day} de {c['days']} · Actividades completadas: {c['progress']}</p><h3>Lección del día</h3><p>Estudia el tema <b>{subject}</b>: escribe una definición con tus propias palabras, identifica tres conceptos importantes y crea un ejemplo práctico relacionado con el tema.</p><h3>Práctica</h3><p>1. Explica el concepto principal de {subject}.<br>2. Menciona dos ideas que se relacionen con él.<br>3. Escribe un ejemplo y explica por qué es correcto.</p><p class="muted">Al completar la actividad se guardará tu avance y recibirás 5 monedas. Puedes avanzar a tu ritmo; no hay castigos por descansar.</p><form method="post" action="/academy/curso/{cid}/completar"><label>Tu respuesta / resumen</label><textarea name="answer" required minlength="20" placeholder="Escribe aquí lo que aprendiste…"></textarea><button>Completar actividad · +5 🪙</button></form></section>'''
+    html=f'''<header class="top"><a href="/nakano-academy">← Mis cursos</a><span class="pill coin">💲 {ng_profile()['coins']}</span></header><section class="panel"><h2>{subject}</h2><p>Día {day} de {c['days']} · Actividades completadas: {c['progress']}</p><h3>Lección del día</h3><p>Estudia el tema <b>{subject}</b>: escribe una definición con tus propias palabras, identifica tres conceptos importantes y crea un ejemplo práctico relacionado con el tema.</p><h3>Práctica</h3><p>1. Explica el concepto principal de {subject}.<br>2. Menciona dos ideas que se relacionen con él.<br>3. Escribe un ejemplo y explica por qué es correcto.</p><p class="muted">Al completar la actividad se guardará tu avance y recibirás 5 monedas. Puedes avanzar a tu ritmo; no hay castigos por descansar.</p><form method="post" action="/academy/curso/{cid}/completar"><label>Tu respuesta / resumen</label><textarea name="answer" required minlength="20" placeholder="Escribe aquí lo que aprendiste…"></textarea><button>Completar actividad · +5 💲</button></form></section>'''
     return ng_page('Lección Academy',html)
 
 @app.route('/academy/curso/<cid>/completar',methods=['POST'])
@@ -4627,7 +4674,7 @@ def ng_course_complete(cid):
 def ng_quiz_home():
     if 'user' not in session:return redirect(url_for('login'))
     uid=ng_uid();name=escape(str(session.get('user',{}).get('name','Jugador')))
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>QUIZ ARENA</h2><a class="pill coin" href="/perfil">🪙 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crear una sala</h2><p class="muted">Multijugador · 8 a 12 participantes · mínimo 8 preguntas. El anfitrión prepara las preguntas.</p><form method="post" action="/quiz/crear"><input name="title" maxlength="50" placeholder="Nombre del quiz" required><label>Preguntas (una por bloque: pregunta|opción A|opción B|opción C|opción D|letra correcta)</label><textarea name="questions" required placeholder="¿Capital de Perú?|Lima|Cusco|Arequipa|Ica|A\n¿2 + 2?|3|4|5|6|B"></textarea><label>Máximo de jugadores</label><select name="limit"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select><button>Crear sala</button></form></section><section class="panel"><h2>Unirse a una sala</h2><form method="post" action="/quiz/unirse"><input name="code" maxlength="6" placeholder="Código de sala" required><button>Unirme</button></form></section><section class="panel"><h2>Reglas</h2><p>Las partidas usan 8 o más preguntas. Si hay empate que afecte al podio, se hacen rondas de 3 preguntas adicionales. Gana quien acierte más; si persiste el empate, se compara el menor tiempo acumulado de respuestas correctas.</p></section>'''
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>QUIZ ARENA</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crear una sala</h2><p class="muted">Multijugador · 8 a 12 participantes · mínimo 8 preguntas. El anfitrión prepara las preguntas.</p><form method="post" action="/quiz/crear"><input name="title" maxlength="50" placeholder="Nombre del quiz" required><label>Preguntas (una por bloque: pregunta|opción A|opción B|opción C|opción D|letra correcta)</label><textarea name="questions" required placeholder="¿Capital de Perú?|Lima|Cusco|Arequipa|Ica|A\n¿2 + 2?|3|4|5|6|B"></textarea><label>Máximo de jugadores</label><select name="limit"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select><button>Crear sala</button></form></section><section class="panel"><h2>Unirse a una sala</h2><form method="post" action="/quiz/unirse"><input name="code" maxlength="6" placeholder="Código de sala" required><button>Unirme</button></form></section><section class="panel"><h2>Reglas</h2><p>Las partidas usan 8 o más preguntas. Si hay empate que afecte al podio, se hacen rondas de 3 preguntas adicionales. Gana quien acierte más; si persiste el empate, se compara el menor tiempo acumulado de respuestas correctas.</p></section>'''
     return ng_page('Quiz Arena',html)
 
 @app.route('/quiz/crear',methods=['POST'])
