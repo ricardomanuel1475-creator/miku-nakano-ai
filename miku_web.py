@@ -34,7 +34,7 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024   # tope de subida: evita qu
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
-app.secret_key = os.environ.get('SECRET_KEY', 'MikuNakanoEsLaMejorAsistente2026')
+app.secret_key = os.environ.get('SECRET_KEY') or os.urandom(32)
 
 app.config['WTF_CSRF_TIME_LIMIT'] = None  # evita errores tras 1 hora abierta
 csrf = CSRFProtect(app)
@@ -60,14 +60,14 @@ MEMORIA_ADMIN = {
 # ==========================================
 # GOOGLE OAUTH Y GROQ
 # ==========================================
-app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', "183518295635-devpot1v7r6v8902r0d53vdqqatjeu7a.apps.googleusercontent.com")
-app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', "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")
+app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
+app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', '').strip()
 
 oauth = OAuth(app)
 oauth.register(name='google', server_metadata_url='https://accounts.google.com/.well-known/openid-configuration', client_kwargs={'scope': 'openid email profile'})
 
-GROQ_API_KEY = os.environ.get('GROQ_API_KEY', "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")
-cliente = Groq(api_key=GROQ_API_KEY)
+GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '').strip()
+cliente = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 ALLOWED_EXTENSIONS = {'txt', 'py', 'js', 'html', 'css', 'md', 'json', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'}
 MAX_FILE_SIZE = 5 * 1024 * 1024
@@ -2519,11 +2519,14 @@ def index():
     reportes_nuevos = len([r for r in REPORTES_USUARIOS if not r.get('leido')])
     csrf_token = generate_csrf()
     settings_ai = """<div id="nakano-ai-gear" style="position:fixed;right:18px;top:16px;z-index:99999"><button id="nakanoAiGearBtn" title="Configuración" style="width:44px;height:44px;border-radius:50%;font-size:22px;background:#17385d;color:white;border:1px solid #8dbce9;cursor:pointer">⚙️</button><div id="nakanoAiGearMenu" style="display:none;position:absolute;right:0;top:50px;width:205px;padding:12px;background:#0b1e35;border:1px solid #6688ad;border-radius:13px"><a style="display:block;color:white;padding:8px" href="/selector">Cambiar perfil</a><a style="display:block;color:white;padding:8px" href="/configuracion">Configuración y reportes</a><button onclick="document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')">☀️ Modo claro</button><button onclick="document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')">🌙 Modo oscuro</button></div></div><script>(()=>{let b=document.getElementById('nakanoAiGearBtn'),m=document.getElementById('nakanoAiGearMenu');b.onclick=()=>m.style.display=m.style.display==='block'?'none':'block';let t=localStorage.getItem('nakanoTheme');if(t)document.documentElement.dataset.theme=t})();</script>"""
-    HTML = HTML.replace('</body>', settings_ai + '</body>')
-    return render_template_string(HTML, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
+    plantilla_ai = HTML
+    html_con_configuracion = plantilla_ai.replace('</body>', settings_ai + '</body>')
+    return render_template_string(html_con_configuracion, user_name=user_name, is_admin=is_admin, reportes_nuevos=reportes_nuevos, csrf_token=csrf_token)
 
 @app.route('/login')
 def login():
+    if not app.config.get('GOOGLE_CLIENT_ID') or not app.config.get('GOOGLE_CLIENT_SECRET'):
+        return 'Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en las variables de entorno de Render.', 503
     return oauth.google.authorize_redirect(url_for('authorize', _external=True))
 
 @app.route('/authorize')
@@ -4033,6 +4036,8 @@ def paso(job, i, estado):
 
 def llamar_ia(job, mensajes, max_tokens, temperatura=0.5):
     """Llama a Groq esperando si hace falta; actualiza el tiempo estimado si hay que esperar."""
+    if cliente is None:
+        raise RuntimeError('Falta configurar GROQ_API_KEY en las variables de entorno.')
     estimado = sum(len(m["content"]) for m in mensajes) // 3 + int(max_tokens * 0.7)
     for intento in range(4):
         espera = PRESUPUESTO.espera(estimado)
@@ -4517,6 +4522,37 @@ def ng_init_db():
         CREATE TABLE IF NOT EXISTS ng_rooms(code TEXT PRIMARY KEY, host TEXT NOT NULL, title TEXT NOT NULL, questions TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting', created REAL NOT NULL, current INTEGER NOT NULL DEFAULT 0, tie_round INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS ng_players(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, uid TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL DEFAULT 0, total_ms INTEGER NOT NULL DEFAULT 0, answers TEXT NOT NULL DEFAULT '[]', joined REAL NOT NULL, UNIQUE(code,uid));
         ''')
+        # Tablas nuevas: exámenes, intentos y movimientos de monedas.
+        con.executescript('''
+        CREATE TABLE IF NOT EXISTS ng_exams(id TEXT PRIMARY KEY, uid TEXT NOT NULL, subject TEXT NOT NULL, topic TEXT NOT NULL, days INTEGER NOT NULL DEFAULT 7, seconds INTEGER NOT NULL DEFAULT 30, questions TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS ng_exam_attempts(id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, uid TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '[]', score INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, completed REAL NOT NULL, rewarded INTEGER NOT NULL DEFAULT 0, UNIQUE(exam_id,uid));
+        CREATE TABLE IF NOT EXISTS ng_coin_transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, amount INTEGER NOT NULL, reason TEXT NOT NULL, reference TEXT NOT NULL, created REAL NOT NULL, UNIQUE(uid,reason,reference));
+        ''')
+        # Migraciones seguras para bases SQLite ya existentes.
+        exam_cols = {row['name'] for row in con.execute('PRAGMA table_info(ng_exams)').fetchall()}
+        if 'expires' not in exam_cols:
+            con.execute('ALTER TABLE ng_exams ADD COLUMN expires REAL NOT NULL DEFAULT 0')
+        profile_cols = {row['name'] for row in con.execute('PRAGMA table_info(ng_profiles)').fetchall()}
+        for column in ('quiz_avatar','academy_avatar'):
+            if column not in profile_cols:
+                con.execute(f"ALTER TABLE ng_profiles ADD COLUMN {column} TEXT NOT NULL DEFAULT '{{}}'")
+        migrations = {
+            'ng_rooms': {
+                'subject': "TEXT NOT NULL DEFAULT ''", 'topic': "TEXT NOT NULL DEFAULT ''",
+                'max_players': 'INTEGER NOT NULL DEFAULT 12', 'seconds': 'INTEGER NOT NULL DEFAULT 20',
+                'question_started': 'REAL NOT NULL DEFAULT 0', 'tie_questions': "TEXT NOT NULL DEFAULT '[]'",
+                'tie_players': "TEXT NOT NULL DEFAULT '[]'", 'rewarded': 'INTEGER NOT NULL DEFAULT 0'
+            },
+            'ng_players': {
+                'tie_answers': "TEXT NOT NULL DEFAULT '[]'", 'tie_score': 'INTEGER NOT NULL DEFAULT 0',
+                'tie_ms': 'INTEGER NOT NULL DEFAULT 0'
+            }
+        }
+        for table, columns in migrations.items():
+            existing = {row['name'] for row in con.execute(f'PRAGMA table_info({table})').fetchall()}
+            for column, definition in columns.items():
+                if column not in existing:
+                    con.execute(f'ALTER TABLE {table} ADD COLUMN {column} {definition}')
         items = [
           ('hair2','Cabello castaño','hair',35,'hair2','💇'),('hair3','Cabello azul','hair',55,'hair3','💙'),('hair4','Cabello rosa','hair',55,'hair4','🌸'),
           ('outfit2','Sudadera azul','outfit',35,'outfit2','🧥'),('outfit3','Conjunto rosa','outfit',45,'outfit3','👚'),('outfit4','Conjunto verde','outfit',45,'outfit4','👕'),('outfit5','Conjunto amarillo','outfit',55,'outfit5','🌼'),
@@ -4535,13 +4571,22 @@ def ng_profile(uid=None):
         row = con.execute('SELECT * FROM ng_profiles WHERE uid=?',(uid,)).fetchone()
         return dict(row)
 
-def ng_award(uid, amount, reason='actividad'):
+def ng_award(uid, amount, reason='actividad', reference=None):
+    amount = int(amount)
+    if amount <= 0 or not uid:
+        return False
+    reference = str(reference or uuid4().hex)
     with ng_db() as con:
-        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)',(uid,))
-        con.execute('UPDATE ng_profiles SET coins=coins+? WHERE uid=?',(int(amount),uid))
+        con.execute('BEGIN IMMEDIATE')
+        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)', (uid,))
+        cur = con.execute('INSERT OR IGNORE INTO ng_coin_transactions(uid,amount,reason,reference,created) VALUES(?,?,?,?,?)', (uid, amount, str(reason)[:60], reference[:100], time.time()))
+        if cur.rowcount:
+            con.execute('UPDATE ng_profiles SET coins=coins+? WHERE uid=?', (amount, uid))
+            return True
+    return False
 
 NG_BASE = '''<style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17345a,#071426 65%);color:#f3f7ff;font-family:Segoe UI,Arial,sans-serif;min-height:100vh}a{color:#b9dcff}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #8dbce9;background:#17385d;color:white;border-radius:10px;padding:10px 14px}button:hover{background:#24517e}.wrap{max-width:1050px;margin:auto;padding:24px 16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.panel{border:1px solid #6688ad;background:#0b1e35dd;border-radius:17px;padding:18px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.muted{color:#b8cbe1}.coin{color:#ffd76b}.avatar-big{width:150px;height:170px;border:1px solid #8eb6df;border-radius:22px;background:linear-gradient(#243f60,#0b1d32);display:grid;place-items:center;font-size:70px;margin:auto}.item{border:1px solid #496887;border-radius:13px;padding:12px}.item h3{margin:7px 0}.item button{width:100%;margin-top:8px}input,select,textarea{background:#07182b;color:white;border:1px solid #597999;border-radius:9px;padding:10px;width:100%;margin:5px 0}textarea{min-height:90px} .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.pill{border:1px solid #6487a8;padding:6px 10px;border-radius:20px}.hidden{display:none}@media(max-width:600px){.wrap{padding:15px 12px}.panel{padding:14px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#17345a,#071426 65%);color:#f3f7ff;font-family:Segoe UI,Arial,sans-serif;min-height:100vh}a{color:#b9dcff}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #8dbce9;background:#17385d;color:white;border-radius:10px;padding:10px 14px}button:hover{background:#24517e}.wrap{max-width:1050px;margin:auto;padding:24px 16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.panel{border:1px solid #6688ad;background:#0b1e35dd;border-radius:17px;padding:18px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.muted{color:#b8cbe1}.coin{color:#ffd76b}.avatar-big{width:150px;height:170px;border:1px solid #8eb6df;border-radius:22px;background:linear-gradient(#243f60,#0b1d32);display:grid;place-items:center;font-size:70px;margin:auto}.item{border:1px solid #496887;border-radius:13px;padding:12px}.item h3{margin:7px 0}.item button{width:100%;margin-top:8px}input,select,textarea{background:#07182b;color:white;border:1px solid #597999;border-radius:9px;padding:10px;width:100%;margin:5px 0}textarea{min-height:90px} .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.pill{border:1px solid #6487a8;padding:6px 10px;border-radius:20px}.hidden{display:none}.answer-option.selected{outline:2px solid #ffd76b;background:#28537d}@media(max-width:600px){.wrap{padding:15px 12px}.panel{padding:14px}}
 </style>'''
 
 def ng_page(title, body):
@@ -4560,7 +4605,7 @@ def ng_settings_page():
         REPORTES_USUARIOS.append({'usuario':str(session.get('user',{}).get('email','Usuario')),'mensaje':message[:2000],'fecha':time.strftime('%Y-%m-%d %H:%M:%S'),'leido':False})
         return redirect('/configuracion?sent=1')
     sent=request.args.get('sent')=='1'
-    admin_link='<a href="/admin">Panel de administración</a>' if session.get('user_id')==ADMIN_EMAIL else ''
+    admin_link='<a href="/admin">Panel de administración</a> · <a href="/admin/monedas">Revisar monedas</a>' if session.get('user_id')==ADMIN_EMAIL else ''
     body="""<header class='top'><a href='/selector'>← Selector</a><h2>⚙️ Configuración</h2><a href='/perfil'>Mi perfil</a></header><section class='panel'><h3>Apariencia</h3><p class='muted'>Elige el modo que prefieras. Se guarda en este navegador.</p><div class='row'><button type='button' onclick=\"document.documentElement.dataset.theme='light';localStorage.setItem('nakanoTheme','light')\">☀️ Modo claro</button><button type='button' onclick=\"document.documentElement.dataset.theme='dark';localStorage.setItem('nakanoTheme','dark')\">🌙 Modo oscuro</button></div>"""+admin_link+"""</section><section class='panel'><h3>Reportar un problema</h3>"""+('<p>Reporte enviado. Gracias por ayudarnos a mejorar.</p>' if sent else '')+"""<form method='post'><textarea name='message' required maxlength='2000' placeholder='Describe el error que encontraste...'></textarea><button>Enviar reporte</button></form></section><style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel{background:#fff;color:#172b43}html[data-theme=light] textarea{background:#fff;color:#172b43}</style>"""
     return ng_page('Configuración',body)
 
@@ -4577,23 +4622,35 @@ def ng_avatar_svg(p, size=220):
     emote={'wave':'👋','cheer':'★','jump':'✦'}.get(p.get('emote'),'')
     return f'''<svg class="chibi-avatar" viewBox="0 0 250 330" role="img" aria-label="Avatar chibi 2D" xmlns="http://www.w3.org/2000/svg"><ellipse cx="125" cy="310" rx="67" ry="10" fill="#101c32" opacity=".13"/><path d="M91 237 85 292q0 12 14 12h17l8-61 M159 237l7 55q1 12-13 12h-17l-7-61" fill="{pants}" stroke="#47364a" stroke-width="5" stroke-linejoin="round"/><path d="M84 295h28q8 0 9 11H78q-4-7 6-11 M140 295h28q10 0 8 11h-40q-3-7 4-11" fill="#f7f4ef" stroke="#47364a" stroke-width="4"/><path d="M82 163q-23 2-27 28l-9 47q-2 12 10 15 10 2 14-9l15-39 M168 163q23 2 27 28l9 47q2 12-10 15-10 2-14-9l-15-39" fill="{skin}" stroke="#47364a" stroke-width="5" stroke-linecap="round"/><path d="M82 158q43-24 86 0l18 79q-61 35-122 0z" fill="{shirt}" stroke="#47364a" stroke-width="5"/><path d="M111 176q14 12 28 0l-5 17h-18z" fill="{pants}"/><path d="M125 36q-58 0-62 66l5 50q3 28 24 40l9-31h49l9 31q24-13 27-42l4-50q-5-64-65-64" fill="{hair}" stroke="#47364a" stroke-width="5"/><ellipse cx="125" cy="112" rx="53" ry="62" fill="{skin}" stroke="#47364a" stroke-width="5"/><path d="M73 103q-5-63 54-65 52 0 54 56-26-17-35-36-24 27-73 30z" fill="{hair}" stroke="#47364a" stroke-width="5"/><path d="M94 115q9-9 18 0 M139 115q9-9 18 0" fill="none" stroke="#47364a" stroke-width="4" stroke-linecap="round"/><ellipse cx="105" cy="130" rx="6" ry="9" fill="#47364a"/><ellipse cx="146" cy="130" rx="6" ry="9" fill="#47364a"/><path d="M118 151q8 8 16 0" fill="none" stroke="#b85b70" stroke-width="3" stroke-linecap="round"/><ellipse cx="86" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/><ellipse cx="164" cy="143" rx="10" ry="5" fill="#ef9ba6" opacity=".55"/>{extra}<text x="203" y="78" font-size="25" fill="#f5c85b">{emote}</text></svg>'''
 
+def ng_avatar_for(uid, space='quiz'):
+    profile=ng_profile(uid)
+    field='academy_avatar' if space=='academy' else 'quiz_avatar'
+    try: overlay=json.loads(profile.get(field) or '{}')
+    except Exception: overlay={}
+    return {**profile,**(overlay if isinstance(overlay,dict) else {})}
+
 @app.route('/perfil')
 def ng_profile_page():
     if 'user' not in session: return redirect(url_for('login'))
     p=ng_profile(); user=session.get('user',{}); name=escape(str(user.get('name','Usuario')))
+    quiz_p=ng_avatar_for(ng_uid(),'quiz'); academy_p=ng_avatar_for(ng_uid(),'academy')
     owned=set(json.loads(p['inventory']))
-    with ng_db() as con: items=[dict(x) for x in con.execute('SELECT * FROM ng_items ORDER BY kind,price').fetchall()]
+    with ng_db() as con:
+        items=[dict(x) for x in con.execute('SELECT * FROM ng_items ORDER BY kind,price').fetchall()]
+        movements=[dict(x) for x in con.execute('SELECT amount,reason,created FROM ng_coin_transactions WHERE uid=? ORDER BY created DESC LIMIT 12',(ng_uid(),)).fetchall()]
     categories={'outfit':'Vestimentas','accessory':'Accesorios','emote':'Emotes','hair':'Peinados'}
-    cards=''.join(f'''<article class="item"><div class="shop-emoji">{escape(i['emoji'])}</div><h3>{escape(i['name'])}</h3><p class="muted">{categories.get(i['kind'],'Artículo')}</p><p class="coin">💲 {i['price']}</p>{('<span class="owned">En tu inventario</span>' if i['value'] in owned else f'<button type="button" onclick="buyItem(\'{i["id"]}\')">Comprar</button>')}</article>''' for i in items)
+    cards=''.join(f'''<article class="item"><div class="shop-emoji">{escape(i['emoji'])}</div><h3>{escape(i['name'])}</h3><p class="muted">{categories.get(i['kind'],'Artículo')}</p><p class="coin">🪙 {i['price']}</p>{('<span class="owned">En tu inventario</span>' if i['value'] in owned else f'<button type="button" onclick="buyItem(\'{i["id"]}\')">Comprar</button>')}</article>''' for i in items)
     options=lambda kind,current: ''.join(f'<option value="{v}" {"selected" if current==v else ""}>{label}</option>' for v,label in kind)
     outfits=[('outfit1','Ropa casual inicial'),('outfit2','Sudadera azul'),('outfit3','Conjunto rosa'),('outfit4','Conjunto verde'),('outfit5','Conjunto amarillo')]
     hairs=[('hair1','Cabello oscuro'),('hair2','Cabello castaño'),('hair3','Cabello azul'),('hair4','Cabello rosa')]
     accessories=[('none','Sin accesorio'),('glasses','Lentes'),('bow','Lazo'),('star','Broche estrella')]
     emotes=[('wave','Saludo'),('cheer','Victoria'),('jump','Celebración')]
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>Mi perfil</h2><span class="pill coin">💲 {p['coins']} monedas</span></header>
-    <section class="panel profile-grid"><div class="profile-avatar-area"><div class="avatar-stage" id="avatarStage">{ng_avatar_svg(p)}</div><h2>{name}</h2><p class="muted">Tu personaje 2D se comparte en Nakano AI, Quiz Arena y Nakano Academy.</p><div class="row"><a class="shop-link" href="#editor">Personalizar</a><a class="shop-link" href="#tienda">🛍️ Tiendita</a></div></div><div><h3>Tu inventario</h3><p>Peinado: {dict(hairs).get(p['hair'], 'Oscuro')}</p><p>Vestimenta: {dict(outfits).get(p['outfit'], 'Casual')}</p><p>Accesorio: {dict(accessories).get(p['accessory'], 'Ninguno')}</p><p>Emote equipado: {dict(emotes).get(p['emote'], 'Saludo')}</p><p class="muted">Completa actividades de Academy para conseguir 💲 monedas.</p></div></section>
-    <section class="panel" id="editor"><h2>Personaliza tu avatar</h2><p class="muted">Elige solamente artículos que ya tengas. Los cambios se guardan en tu perfil.</p><form method="post" action="/perfil/equipar"><label>Peinado</label><select name="hair">{options(hairs,p['hair'])}</select><label>Vestimenta</label><select name="outfit">{options(outfits,p['outfit'])}</select><label>Accesorio</label><select name="accessory">{options(accessories,p['accessory'])}</select><label>Emote</label><select name="emote">{options(emotes,p['emote'])}</select><button>Guardar avatar</button></form></section>
-    <section class="panel" id="tienda"><h2>🛍️ Tiendita</h2><p class="muted">Cinco atuendos iniciales y artículos adicionales. Compra con tus monedas 💲; cada artículo queda guardado en tu inventario.</p><div class="grid">{cards}</div></section><p><a href="/selector">Volver a los espacios</a></p>
+    history=''.join(f'<p>{"+" if m["amount"]>0 else ""}{m["amount"]} 🪙 · {escape(m["reason"])} · {time.strftime("%d/%m/%Y %H:%M",time.localtime(m["created"]))}</p>' for m in movements) or '<p class="muted">Aún no tienes movimientos.</p>'
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>Mi perfil</h2><span class="pill coin">🪙 {p['coins']} monedas</span></header>
+    <section class="panel profile-grid"><div class="profile-avatar-area"><h3>Avatar Quiz Arena</h3><div class="avatar-stage">{ng_avatar_svg(quiz_p)}</div><p class="muted">Este avatar aparece en las salas y clasificaciones de Quiz Arena.</p></div><div class="profile-avatar-area"><h3>Avatar Nakano Academy</h3><div class="avatar-stage">{ng_avatar_svg(academy_p)}</div><p class="muted">Este avatar aparece en tus exámenes de Nakano Academy.</p></div><div class="profile-avatar-area"><h2>{name}</h2><p class="muted">Los dos avatares se personalizan por separado. Los artículos comprados se comparten en tu inventario.</p><a class="shop-link" href="#tienda">🛍️ Tiendita</a></div><div><h3>Tu inventario</h3><p>Peinados, vestimentas, accesorios y emotes comprados se guardan en tu cuenta.</p><p class="muted">Completa exámenes de Academy y partidas de Quiz Arena para conseguir 🪙 monedas.</p></div></section>
+    <section class="panel" id="editor"><h2>Personalizar avatares</h2><p class="muted">Puedes usar combinaciones diferentes en cada espacio. Solo podrás equipar artículos que ya tengas.</p><div class="grid"><form method="post" action="/perfil/equipar"><input type="hidden" name="space" value="quiz"><h3>Quiz Arena</h3><label>Peinado</label><select name="hair">{options(hairs,quiz_p['hair'])}</select><label>Vestimenta</label><select name="outfit">{options(outfits,quiz_p['outfit'])}</select><label>Accesorio</label><select name="accessory">{options(accessories,quiz_p['accessory'])}</select><label>Emote</label><select name="emote">{options(emotes,quiz_p['emote'])}</select><button>Guardar avatar Quiz</button></form><form method="post" action="/perfil/equipar"><input type="hidden" name="space" value="academy"><h3>Nakano Academy</h3><label>Peinado</label><select name="hair">{options(hairs,academy_p['hair'])}</select><label>Vestimenta</label><select name="outfit">{options(outfits,academy_p['outfit'])}</select><label>Accesorio</label><select name="accessory">{options(accessories,academy_p['accessory'])}</select><label>Emote</label><select name="emote">{options(emotes,academy_p['emote'])}</select><button>Guardar avatar Academy</button></form></div></section>
+    <section class="panel" id="movimientos"><h2>Historial de monedas</h2>{history}</section>
+    <section class="panel" id="tienda"><h2>🛍️ Tiendita</h2><p class="muted">Cinco atuendos iniciales y artículos adicionales. Compra con tus monedas 🪙; cada artículo queda guardado en tu inventario.</p><div class="grid">{cards}</div></section><p><a href="/selector">Volver a los espacios</a></p>
     <style>.profile-grid{{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}}.profile-avatar-area{{text-align:center}}.avatar-stage{{width:min(100%,300px);margin:0 auto 12px;padding:12px;border:1px solid #6f91b2;border-radius:24px;background:radial-gradient(circle at 50% 20%,#315174,#10243d 75%);}}.chibi-avatar{{display:block;width:100%;height:auto;max-height:340px}}.shop-link{{display:inline-block;text-align:center;padding:10px 14px;border:1px solid #8dbce9;border-radius:12px;text-decoration:none;background:#17385d;color:#fff}}.shop-emoji{{font-size:42px;text-align:center}}.owned{{display:block;padding:10px;text-align:center;color:#9ee5bd}}.item{{background:#102944}}.item h3{{text-align:center}}.item .coin{{text-align:center}}.item button{{width:100%}}@media(max-width:680px){{.profile-grid{{grid-template-columns:1fr}}}}</style>
     <script>async function buyItem(id){{const r=await fetch('/api/tienda/comprar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{id}})}});const d=await r.json();alert(d.message);if(d.ok)location.reload()}}</script>'''
     return ng_page('Mi perfil',html)
@@ -4608,7 +4665,16 @@ def ng_equip():
     mapping={'hair':vals['hair'],'outfit':vals['outfit'],'accessory':vals['accessory'],'emote':vals['emote']}
     for k,v in mapping.items():
         if v not in allowed[k] or (v not in inventory and v not in {'hair1','outfit1','none','wave'}):return 'Ese artículo no está en tu inventario.',403
-    with ng_db() as con: con.execute('UPDATE ng_profiles SET hair=?,outfit=?,accessory=?,emote=? WHERE uid=?',(vals['hair'],vals['outfit'],vals['accessory'],vals['emote'],uid))
+    space=request.form.get('space','base')
+    with ng_db() as con:
+        if space in ('quiz','academy'):
+            field='quiz_avatar' if space=='quiz' else 'academy_avatar'
+            try: config=json.loads(p.get(field) or '{}')
+            except Exception: config={}
+            config.update(mapping)
+            con.execute(f'UPDATE ng_profiles SET {field}=? WHERE uid=?',(json.dumps(config),uid))
+        else:
+            con.execute('UPDATE ng_profiles SET hair=?,outfit=?,accessory=?,emote=? WHERE uid=?',(vals['hair'],vals['outfit'],vals['accessory'],vals['emote'],uid))
     return redirect('/perfil')
 
 @app.route('/api/tienda')
@@ -4623,72 +4689,218 @@ def ng_buy():
     if 'user' not in session:return jsonify({'ok':False,'message':'Inicia sesión.'}),401
     item_id=(request.json or {}).get('id',''); uid=ng_uid()
     with ng_db() as con:
+        con.execute('BEGIN IMMEDIATE')
+        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)',(uid,))
         item=con.execute('SELECT * FROM ng_items WHERE id=?',(item_id,)).fetchone(); p=con.execute('SELECT * FROM ng_profiles WHERE uid=?',(uid,)).fetchone()
         if not item:return jsonify({'ok':False,'message':'Artículo no encontrado.'}),404
         inv=set(json.loads(p['inventory']))
         if item['value'] in inv:return jsonify({'ok':False,'message':'Ya tienes este artículo.'})
         if p['coins']<item['price']:return jsonify({'ok':False,'message':'No tienes monedas suficientes.'})
         inv.add(item['value']);con.execute('UPDATE ng_profiles SET coins=coins-?,inventory=? WHERE uid=?',(item['price'],json.dumps(sorted(inv)),uid))
+        con.execute('INSERT INTO ng_coin_transactions(uid,amount,reason,reference,created) VALUES(?,?,?,?,?)',(uid,-int(item['price']),'tienda_compra',f"{item_id}:{uuid4().hex}",time.time()))
     return jsonify({'ok':True,'message':'¡Artículo comprado! Ya está en tu inventario.'})
+
+@app.route('/admin/monedas')
+def ng_admin_coins():
+    if 'user' not in session:return redirect(url_for('login'))
+    if session.get('user_id')!=ADMIN_EMAIL:return 'No autorizado',403
+    with ng_db() as con:
+        rows=con.execute('SELECT t.uid,t.amount,t.reason,t.reference,t.created,p.coins FROM ng_coin_transactions t LEFT JOIN ng_profiles p ON p.uid=t.uid ORDER BY t.created DESC LIMIT 150').fetchall()
+        totals=con.execute('SELECT COUNT(*) n,COALESCE(SUM(amount),0) amount FROM ng_coin_transactions').fetchone()
+    body=f'''<header class="top"><a href="/admin">← Administración</a><h2>Auditoría de monedas</h2><span class="pill">{totals['n']} movimientos</span></header><section class="panel"><h3>Resumen</h3><p>Balance neto de movimientos registrados: {totals['amount']}</p><p class="muted">Vista de revisión; no permite editar saldos manualmente.</p></section><section class="panel"><div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Usuario</th><th>Movimiento</th><th>Motivo</th><th>Referencia</th><th>Saldo actual</th><th>Fecha</th></tr></thead><tbody>{''.join(f"<tr><td>{escape(r['uid'][:24])}</td><td>{r['amount']:+d} 🪙</td><td>{escape(r['reason'])}</td><td>{escape(r['reference'][:24])}</td><td>{r['coins'] or 0}</td><td>{time.strftime('%d/%m/%Y %H:%M',time.localtime(r['created']))}</td></tr>" for r in rows)}</tbody></table></div></section>'''
+    return ng_page('Auditoría de monedas',body)
+
+# Generación común de preguntas: búsqueda breve + Groq. Solo se llama al crear una prueba/sala.
+def ng_generate_questions(subject, topic, count=10):
+    if cliente is None:
+        raise RuntimeError('La generación con IA no está disponible: configura GROQ_API_KEY en Render.')
+    research=[]
+    query=f"{subject} {topic} explicación conceptos datos educativos"
+    try:
+        for item in DDGS().text(query, max_results=5):
+            title=(item.get('title') or '').strip(); body=(item.get('body') or '').strip()
+            if title or body: research.append((title+': '+body)[:700])
+    except Exception:
+        pass
+    prompt=f'''Crea exactamente {count} preguntas educativas de opción múltiple sobre la materia {subject!r} y el tema específico {topic!r}.
+Usa información correcta y evita ambigüedades. Cada pregunta tendrá cinco opciones distintas A, B, C, D y E, una sola respuesta correcta.
+Devuelve SOLO JSON válido con esta estructura: {{"questions":[{{"q":"pregunta","opts":["A","B","C","D","E"],"correct":0,"explanation":"explicación breve"}}]}}.
+El campo correct es un índice entero entre 0 y 4. No incluyas markdown ni texto fuera del JSON.
+Información de consulta (puede estar vacía):\n{chr(10).join(research)[:4500]}'''
+    response=cliente.chat.completions.create(model='openai/gpt-oss-120b',messages=[{'role':'system','content':'Eres un generador riguroso de evaluaciones académicas. Cumple exactamente el formato JSON.'},{'role':'user','content':prompt}],temperature=0.25,max_tokens=4500,reasoning_effort='low')
+    raw=(response.choices[0].message.content or '').strip()
+    raw=re.sub(r'^```(?:json)?\s*|\s*```$','',raw,flags=re.I)
+    try: data=json.loads(raw)
+    except Exception as exc: raise ValueError('La IA devolvió un formato que no pude leer. Inténtalo otra vez.') from exc
+    questions=data.get('questions',[]) if isinstance(data,dict) else []
+    valid=[]
+    for q in questions:
+        opts=q.get('opts',q.get('options',[])) if isinstance(q,dict) else []
+        correct=q.get('correct',0) if isinstance(q,dict) else -1
+        if isinstance(correct,str) and correct.upper() in 'ABCDE': correct='ABCDE'.index(correct.upper())
+        if isinstance(q,dict) and isinstance(q.get('q'),str) and len(opts)==5 and all(isinstance(x,str) and x.strip() for x in opts) and len({x.strip().casefold() for x in opts})==5 and isinstance(correct,int) and 0<=correct<5:
+            valid.append({'q':q['q'].strip()[:500],'opts':[x.strip()[:250] for x in opts],'correct':correct,'explanation':str(q.get('explanation',''))[:600]})
+        if len(valid)==count: break
+    if len(valid)!=count: raise ValueError(f'La IA generó {len(valid)} preguntas válidas de {count}. Vuelve a intentarlo.')
+    return valid
+
+def ng_error_page(title, message, back='/selector'):
+    return ng_page(title, f'<section class="panel"><h2>No se pudo completar</h2><p>{escape(str(message))}</p><a href="{back}">Volver</a></section>'), 400
+
+def ng_exam_card(exam):
+    return f'''<article class="item"><h3>{escape(exam['subject'])}</h3><p>{escape(exam['topic'])}</p><p class="muted">{len(json.loads(exam['questions']))} preguntas · {exam['seconds']} s por pregunta</p><a href="/academy/examen/{exam['id']}">Abrir examen</a></article>'''
 
 @app.route('/nakano-academy')
 def ng_academy():
-    if 'user' not in session:return redirect(url_for('login'))
+    if 'user' not in session: return redirect(url_for('login'))
     uid=ng_uid()
-    with ng_db() as con: courses=con.execute('SELECT * FROM ng_courses WHERE uid=? ORDER BY created DESC',(uid,)).fetchall()
-    cards=''.join(f'''<article class="item"><h3>{escape(c['subject'])}</h3><p>{c['days']} días · {c['progress']} actividades completadas</p><a href="/academy/curso/{c['id']}">Abrir aprendizaje</a></article>''' for c in courses) or '<p class="muted">Todavía no tienes planes de aprendizaje.</p>'
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crea tu plan de aprendizaje</h2><p class="muted">Elige un curso y la cantidad de días. Las actividades se guardan en tu cuenta.</p><form method="post" action="/academy/crear"><label>¿Qué quieres aprender?</label><input name="subject" required maxlength="70" placeholder="Ej. Matemáticas, física, biología…"><label>Duración</label><select name="days"><option>5</option><option selected>7</option><option>10</option><option>15</option><option>20</option><option>30</option></select><button>Crear mi plan</button></form></section><section class="panel"><h2>Mis aprendizajes</h2><div class="grid">{cards}</div></section>'''
+    with ng_db() as con:
+        exams=con.execute('SELECT * FROM ng_exams WHERE uid=? AND active=1 AND (expires=0 OR expires>=?) ORDER BY created DESC',(uid,time.time())).fetchall()
+        attempts={r['exam_id']:dict(r) for r in con.execute('SELECT * FROM ng_exam_attempts WHERE uid=?',(uid,)).fetchall()}
+    cards=[]
+    for exam in exams:
+        card=ng_exam_card(exam)
+        attempt=attempts.get(exam['id'])
+        if attempt: card=card.replace('Abrir examen',f"Completado · {attempt['score']}/{attempt['total']}")
+        cards.append(card)
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><span class="pill coin">🪙 {ng_profile()['coins']}</span><a href="/perfil">Mi avatar</a></header><div class="academy-avatar">{ng_avatar_svg(ng_avatar_for(uid,'academy'))}</div>
+    <section class="panel"><h2>Crear un examen</h2><p class="muted">Solo evaluaciones. La IA investiga el tema y prepara preguntas con cinco alternativas.</p>
+    <form method="post" action="/academy/crear"><label>Materia / curso</label><input name="subject" maxlength="70" required placeholder="Ej. Biología, Matemáticas, Agronomía"><label>Tema específico</label><input name="topic" maxlength="120" required placeholder="Ej. Fotosíntesis, ecuaciones, suelos"><div class="row"><div><label>Plazo del examen (días)</label><select name="days"><option>1</option><option selected>7</option><option>15</option><option>30</option></select></div><div><label>Tiempo por pregunta</label><select name="seconds"><option>15</option><option selected>30</option><option>45</option><option>60</option><option>90</option></select></div></div><button>Generar examen con IA</button></form></section>
+    <section class="panel"><h2>Mis exámenes</h2><div class="grid">{''.join(cards) if cards else '<p class="muted">Todavía no has creado exámenes.</p>'}</div></section><p class="muted">Cada examen completado entrega 6 monedas. Cada intento se registra una sola vez.</p>'''
     return ng_page('Nakano Academy',html)
 
 @app.route('/academy/crear',methods=['POST'])
 def ng_course_create():
     if 'user' not in session:return redirect(url_for('login'))
-    subject=request.form.get('subject','').strip()[:70]; days=max(1,min(60,int(request.form.get('days',7))))
-    if not subject:return redirect('/nakano-academy')
-    cid=uuid4().hex[:10]
-    with ng_db() as con:con.execute('INSERT INTO ng_courses(id,uid,subject,days,created) VALUES(?,?,?,?,?)',(cid,ng_uid(),subject,days,time.time()))
-    return redirect('/academy/curso/'+cid)
+    subject=request.form.get('subject','').strip()[:70]; topic=request.form.get('topic','').strip()[:120]
+    try: days=max(1,min(30,int(request.form.get('days',7)))); seconds=max(15,min(90,int(request.form.get('seconds',30))))
+    except (TypeError,ValueError): return ng_error_page('Nakano Academy','Revisa los valores del examen.','/nakano-academy')
+    if not subject or not topic:return ng_error_page('Nakano Academy','Debes indicar la materia y el tema.','/nakano-academy')
+    try: questions=ng_generate_questions(subject,topic,10)
+    except Exception as exc:return ng_error_page('Nakano Academy',str(exc),'/nakano-academy')
+    exam_id=uuid4().hex[:12]
+    with ng_db() as con:con.execute('INSERT INTO ng_exams(id,uid,subject,topic,days,seconds,questions,created,expires) VALUES(?,?,?,?,?,?,?,?,?)',(exam_id,ng_uid(),subject,topic,days,seconds,json.dumps(questions,ensure_ascii=False),time.time(),time.time()+days*86400))
+    return redirect('/academy/examen/'+exam_id)
 
-@app.route('/academy/curso/<cid>')
-def ng_course(cid):
+@app.route('/academy/examen/<exam_id>')
+def ng_exam(exam_id):
     if 'user' not in session:return redirect(url_for('login'))
-    with ng_db() as con:c=con.execute('SELECT * FROM ng_courses WHERE id=? AND uid=?',(cid,ng_uid())).fetchone()
-    if not c:return 'Curso no encontrado',404
-    day=min(c['progress']+1,c['days']);subject=escape(c['subject'])
-    html=f'''<header class="top"><a href="/nakano-academy">← Mis cursos</a><span class="pill coin">💲 {ng_profile()['coins']}</span></header><section class="panel"><h2>{subject}</h2><p>Día {day} de {c['days']} · Actividades completadas: {c['progress']}</p><h3>Lección del día</h3><p>Estudia el tema <b>{subject}</b>: escribe una definición con tus propias palabras, identifica tres conceptos importantes y crea un ejemplo práctico relacionado con el tema.</p><h3>Práctica</h3><p>1. Explica el concepto principal de {subject}.<br>2. Menciona dos ideas que se relacionen con él.<br>3. Escribe un ejemplo y explica por qué es correcto.</p><p class="muted">Al completar la actividad se guardará tu avance y recibirás 5 monedas. Puedes avanzar a tu ritmo; no hay castigos por descansar.</p><form method="post" action="/academy/curso/{cid}/completar"><label>Tu respuesta / resumen</label><textarea name="answer" required minlength="20" placeholder="Escribe aquí lo que aprendiste…"></textarea><button>Completar actividad · +5 💲</button></form></section>'''
-    return ng_page('Lección Academy',html)
-
-@app.route('/academy/curso/<cid>/completar',methods=['POST'])
-def ng_course_complete(cid):
-    if 'user' not in session:return redirect(url_for('login'))
-    answer=request.form.get('answer','').strip()
-    if len(answer)<20:return 'Escribe una respuesta un poco más desarrollada.',400
     with ng_db() as con:
-        c=con.execute('SELECT * FROM ng_courses WHERE id=? AND uid=?',(cid,ng_uid())).fetchone()
-        if not c:return 'Curso no encontrado',404
-        if c['progress']<c['days']:con.execute('UPDATE ng_courses SET progress=progress+1 WHERE id=?',(cid,));ng_award(ng_uid(),5)
-    return redirect('/academy/curso/'+cid)
+        exam=con.execute('SELECT * FROM ng_exams WHERE id=? AND uid=? AND (expires=0 OR expires>=?)',(exam_id,ng_uid(),time.time())).fetchone()
+        attempt=con.execute('SELECT * FROM ng_exam_attempts WHERE exam_id=? AND uid=?',(exam_id,ng_uid())).fetchone()
+    if not exam:return 'Examen no encontrado',404
+    if attempt:return ng_page('Resultado del examen',f'''<header class="top"><a href="/nakano-academy">← Academy</a><span class="pill coin">🪙 +6 monedas</span></header><section class="panel"><h2>{escape(exam['subject'])}: {escape(exam['topic'])}</h2><h3>Resultado: {attempt['score']} / {attempt['total']}</h3><p>Este examen ya fue completado. La recompensa no se puede cobrar otra vez.</p><a href="/nakano-academy">Volver a mis exámenes</a></section>''')
+    questions=json.loads(exam['questions'])
+    safe_questions=[{'q':q['q'],'opts':q['opts']} for q in questions]
+    payload=json.dumps(safe_questions,ensure_ascii=False).replace('</','<\\/')
+    html=f'''<header class="top"><a href="/nakano-academy">← Academy</a><h2>EXAMEN</h2><span class="pill coin">🪙 {ng_profile()['coins']}</span></header><section class="panel"><h2>{escape(exam['subject'])}</h2><p>{escape(exam['topic'])}</p><p class="muted">10 preguntas · A, B, C, D y E · {exam['seconds']} segundos por pregunta</p><div id="examProgress">Pregunta 1 de 10</div><div id="examTimer" class="pill">{exam['seconds']} s</div><div id="examQuestion"></div><div class="row"><button id="nextExam" type="button">Siguiente</button></div><div id="examResult"></div></section>
+    <script>const qs={payload},seconds={exam['seconds']},examId='{exam_id}';let idx=0,answers=Array(qs.length).fill(null),remaining=seconds,timer=null,locked=false;const qel=document.getElementById('examQuestion'),tel=document.getElementById('examTimer'),next=document.getElementById('nextExam');function render(){{locked=false;remaining=seconds;tel.textContent=remaining+' s';document.getElementById('examProgress').textContent='Pregunta '+(idx+1)+' de '+qs.length;let q=qs[idx];qel.innerHTML='<h3>'+esc(q.q)+'</h3>'+q.opts.map((o,i)=>'<button type="button" class="answer-option" data-i="'+i+'">'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('');qel.querySelectorAll('button').forEach(b=>b.onclick=()=>{{if(locked)return;locked=true;answers[idx]=Number(b.dataset.i);qel.querySelectorAll('button').forEach(x=>x.disabled=true);b.classList.add('selected')}});next.textContent=idx===qs.length-1?'Entregar examen':'Siguiente';clearInterval(timer);timer=setInterval(()=>{{remaining--;tel.textContent=Math.max(0,remaining)+' s';if(remaining<=0)advance()}},1000)}}function esc(s){{return String(s).replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]))}}function advance(){{if(idx<qs.length-1){{idx++;render()}}else submitExam()}}next.onclick=advance;async function submitExam(){{clearInterval(timer);next.disabled=true;const r=await fetch('/academy/examen/'+examId+'/entregar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{answers}})}});const d=await r.json();document.getElementById('examResult').innerHTML=d.ok?'<h2>Resultado: '+d.score+' / '+d.total+'</h2><p>🪙 Recompensa: '+d.coins+' monedas</p><a href="/nakano-academy">Volver a Academy</a>':'<p>'+esc(d.error||'No se pudo entregar el examen')+'</p>';qel.innerHTML='';next.hidden=true}}function esc(s){{return String(s).replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]))}}render();</script><style>.answer-option{{display:block;width:100%;text-align:left;margin:8px 0}}.answer-option.selected{{outline:2px solid #ffd76b;background:#28537d}}#examTimer{{display:inline-block;margin:10px 0}}</style>'''
+    return ng_page('Examen Academy',html)
 
-# QUIZ ARENA: salas con estado compartido en SQLite; funciona en una instancia del servidor.
+@app.route('/academy/examen/<exam_id>/entregar',methods=['POST'])
+def ng_exam_submit(exam_id):
+    if 'user' not in session:return jsonify({'ok':False,'error':'Sesión requerida'}),401
+    data=request.get_json(silent=True) or {}; answers=data.get('answers',[]); uid=ng_uid(); attempt_id=uuid4().hex
+    with ng_db() as con:
+        con.execute('BEGIN IMMEDIATE')
+        exam=con.execute('SELECT * FROM ng_exams WHERE id=? AND uid=? AND active=1 AND (expires=0 OR expires>=?)',(exam_id,uid,time.time())).fetchone()
+        if not exam:return jsonify({'ok':False,'error':'Examen no encontrado'}),404
+        old=con.execute('SELECT * FROM ng_exam_attempts WHERE exam_id=? AND uid=?',(exam_id,uid)).fetchone()
+        if old:return jsonify({'ok':True,'duplicate':True,'error':'Este examen ya fue completado.','score':old['score'],'total':old['total'],'coins':0})
+        qs=json.loads(exam['questions']); score=0
+        if not isinstance(answers,list):answers=[]
+        clean=[]
+        for i,q in enumerate(qs):
+            a=answers[i] if i<len(answers) else None
+            try:a=int(a)
+            except (TypeError,ValueError):a=-1
+            correct=a==q['correct'];score+=int(correct);clean.append({'answer':a,'correct':correct})
+        con.execute('INSERT INTO ng_exam_attempts(id,exam_id,uid,answers,score,total,completed,rewarded) VALUES(?,?,?,?,?,?,?,1)',(attempt_id,exam_id,uid,json.dumps(clean),score,len(qs),time.time()))
+        con.execute('INSERT OR IGNORE INTO ng_profiles(uid) VALUES(?)',(uid,))
+        cur=con.execute('INSERT OR IGNORE INTO ng_coin_transactions(uid,amount,reason,reference,created) VALUES(?,?,?,?,?)',(uid,6,'academy_exam',attempt_id,time.time()))
+        if cur.rowcount:con.execute('UPDATE ng_profiles SET coins=coins+6 WHERE uid=?',(uid,))
+    return jsonify({'ok':True,'score':score,'total':len(qs),'coins':6 if cur.rowcount else 0})
+
+# QUIZ ARENA: salas compartidas, opciones A-E, ranking y recompensas idempotentes.
+def ng_room_questions(room):
+    return json.loads(room['tie_questions'] if room['state']=='tie' else room['questions'])
+
+def ng_rank_players(players, tie=False):
+    if tie:return sorted(players,key=lambda p:(-p['tie_score'],p['tie_ms'],p['joined']))
+    return sorted(players,key=lambda p:(-p['score'],p['total_ms'],p['joined']))
+
+def ng_award_quiz_results(con, code, players):
+    ranked=sorted(players,key=lambda p:(-p['score'],-p.get('tie_score',0),p.get('tie_ms',0),p['total_ms'],p['joined']))
+    # Posición compartida si los criterios de puntuación y tiempo siguen idénticos.
+    rank=0; previous=None
+    for index,p in enumerate(ranked,1):
+        key=(p['score'],p.get('tie_score',0),p.get('tie_ms',0))
+        if key!=previous:rank=index;previous=key
+        if rank==1:reward=80
+        elif rank==2:reward=50
+        elif rank==3:reward=20
+        elif 4<=rank<=9:reward=3+min(6,((p['score']+p.get('tie_score',0))*6)//10)
+        else:reward=0
+        if reward:
+            con.execute('INSERT OR IGNORE INTO ng_coin_transactions(uid,amount,reason,reference,created) VALUES(?,?,?,?,?)',(p['uid'],reward,'quiz_arena',f'{code}:{rank}',time.time()))
+            # La clave única por usuario/partida evita pagos dobles; el uid forma parte de la clave.
+            cur=con.execute('SELECT changes() n').fetchone()['n']
+            if cur:con.execute('UPDATE ng_profiles SET coins=coins+? WHERE uid=?',(reward,p['uid']))
+
+def ng_advance_room(con, room):
+    now=time.time(); tie=room['state']=='tie'; qs=ng_room_questions(room); idx=room['current']
+    if room['state'] not in ('playing','tie') or idx>=len(qs):return
+    active=json.loads(room['tie_players']) if tie else [r['uid'] for r in con.execute('SELECT uid FROM ng_players WHERE code=?',(room['code'],)).fetchall()]
+    if now < room['question_started'] + room['seconds']:return
+    for uid in active:
+        p=con.execute('SELECT * FROM ng_players WHERE code=? AND uid=?',(room['code'],uid)).fetchone()
+        if not p:continue
+        arr=json.loads(p['tie_answers'] if tie else p['answers'])
+        if len(arr)<=idx:
+            arr.append({'i':idx,'answer':-1,'correct':False,'ms':room['seconds']*1000})
+            if tie:con.execute('UPDATE ng_players SET tie_answers=?,tie_ms=tie_ms+? WHERE code=? AND uid=?',(json.dumps(arr),room['seconds']*1000,room['code'],uid))
+            else:con.execute('UPDATE ng_players SET answers=?,total_ms=total_ms+? WHERE code=? AND uid=?',(json.dumps(arr),room['seconds']*1000,room['code'],uid))
+    next_idx=idx+1
+    if next_idx<len(qs):
+        con.execute('UPDATE ng_rooms SET current=?,question_started=? WHERE code=?',(next_idx,now,room['code']));return
+    if not tie:
+        players=[dict(x) for x in con.execute('SELECT * FROM ng_players WHERE code=?',(room['code'],)).fetchall()]
+        ordered=sorted(players,key=lambda p:-p['score']); tied=[]
+        for i,p in enumerate(ordered):
+            same=[x for x in ordered if x['score']==p['score']]
+            first=ordered.index(same[0]); last=first+len(same)-1
+            if len(same)>1 and first<3 and last>=0:tied.extend(x['uid'] for x in same)
+        tied=list(dict.fromkeys(tied))
+        if len(tied)>1:
+            con.execute('UPDATE ng_rooms SET state="tie",current=0,tie_players=?,question_started=?,tie_round=tie_round+1 WHERE code=?',(json.dumps(tied),now,room['code']));return
+    players=[dict(x) for x in con.execute('SELECT * FROM ng_players WHERE code=?',(room['code'],)).fetchall()]
+    con.execute('UPDATE ng_rooms SET state="finished",rewarded=1 WHERE code=?',(room['code'],))
+    con.execute('INSERT OR IGNORE INTO ng_profiles(uid) SELECT uid FROM ng_players WHERE code=?',(room['code'],))
+    ng_award_quiz_results(con,room['code'],players)
+
 @app.route('/quiz-arena')
 def ng_quiz_home():
     if 'user' not in session:return redirect(url_for('login'))
-    uid=ng_uid();name=escape(str(session.get('user',{}).get('name','Jugador')))
-    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>QUIZ ARENA</h2><a class="pill coin" href="/perfil">💲 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crear una sala</h2><p class="muted">Multijugador · 8 a 12 participantes · mínimo 8 preguntas. El anfitrión prepara las preguntas.</p><form method="post" action="/quiz/crear"><input name="title" maxlength="50" placeholder="Nombre del quiz" required><label>Preguntas (una por bloque: pregunta|opción A|opción B|opción C|opción D|letra correcta)</label><textarea name="questions" required placeholder="¿Capital de Perú?|Lima|Cusco|Arequipa|Ica|A\n¿2 + 2?|3|4|5|6|B"></textarea><label>Máximo de jugadores</label><select name="limit"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select><button>Crear sala</button></form></section><section class="panel"><h2>Unirse a una sala</h2><form method="post" action="/quiz/unirse"><input name="code" maxlength="6" placeholder="Código de sala" required><button>Unirme</button></form></section><section class="panel"><h2>Reglas</h2><p>Las partidas usan 8 o más preguntas. Si hay empate que afecte al podio, se hacen rondas de 3 preguntas adicionales. Gana quien acierte más; si persiste el empate, se compara el menor tiempo acumulado de respuestas correctas.</p></section>'''
+    uid=ng_uid()
+    with ng_db() as con:
+        rooms=con.execute("SELECT r.code,r.title,r.subject,r.topic,r.state,r.created,(SELECT COUNT(*) FROM ng_players p WHERE p.code=r.code) AS players FROM ng_rooms r JOIN ng_players mine ON mine.code=r.code WHERE mine.uid=? ORDER BY r.created DESC LIMIT 12",(uid,)).fetchall()
+    recent=''.join(f'''<article class="item"><h3>{escape(r['title'])}</h3><p>{escape(r['subject'])} · {escape(r['topic'])}</p><p class="muted">Sala {r['code']} · {r['players']} jugadores · {r['state']}</p><a href="/quiz/sala/{r['code']}">Entrar</a></article>''' for r in rooms)
+    html=f'''<header class="top"><a href="/selector">← Selector</a><h2>QUIZ ARENA</h2><a class="pill coin" href="/perfil">🪙 {ng_profile()['coins']}</a></header><section class="panel"><h2>Crear una sala</h2><p class="muted">La IA investiga el tema y crea 10 preguntas con opciones A, B, C, D y E. Se necesitan al menos 2 jugadores para iniciar. Si hay empate en el podio, se habilitan 3 preguntas adicionales.</p><form method="post" action="/quiz/crear"><label>Nombre de la sala / quiz</label><input name="title" maxlength="50" required placeholder="Ej. Desafío de biología"><label>Materia</label><input name="subject" maxlength="70" required placeholder="Ej. Biología"><label>Tema específico</label><input name="topic" maxlength="120" required placeholder="Ej. Genética mendeliana"><div class="row"><div><label>Cantidad de jugadores</label><select name="limit">{''.join(f'<option value="{n}" {"selected" if n==8 else ""}>{n}</option>' for n in range(2,13))}</select></div><div><label>Tiempo por pregunta</label><select name="seconds"><option>10</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select></div></div><button>Crear quiz con IA</button></form></section><section class="panel"><h2>Unirse a una sala</h2><form method="post" action="/quiz/unirse"><input name="code" maxlength="6" placeholder="Código de sala" required><button>Unirme</button></form></section><section class="panel"><h2>Mis salas recientes</h2><div class="grid">{recent or '<p class="muted">Todavía no has participado en salas.</p>'}</div></section><section class="panel"><h3>Recompensas</h3><p>1.º: 80 monedas · 2.º: 50 · 3.º: 20. Puestos 4.º–9.º: de 3 a 9 monedas según respuestas correctas.</p></section>'''
     return ng_page('Quiz Arena',html)
 
 @app.route('/quiz/crear',methods=['POST'])
 def ng_quiz_create():
     if 'user' not in session:return redirect(url_for('login'))
-    title=request.form.get('title','Quiz').strip()[:50]; raw=request.form.get('questions',''); qs=[]
-    for line in raw.splitlines():
-        p=[x.strip() for x in line.split('|')]
-        if len(p)==6 and p[5].upper() in ['A','B','C','D'] and all(p[:5]):qs.append({'q':p[0],'opts':p[1:5],'correct':'ABCD'.index(p[5].upper())})
-    if len(qs)<8:return 'Debes incluir al menos 8 preguntas válidas en el formato indicado.',400
-    code=''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',k=6));uid=ng_uid()
+    title=request.form.get('title','Quiz').strip()[:50];subject=request.form.get('subject','').strip()[:70];topic=request.form.get('topic','').strip()[:120]
+    try:limit=max(2,min(12,int(request.form.get('limit',8))));seconds=max(10,min(60,int(request.form.get('seconds',20))))
+    except (TypeError,ValueError):return ng_error_page('Quiz Arena','Revisa la cantidad de jugadores y el tiempo.','/quiz-arena')
+    if not title or not subject or not topic:return ng_error_page('Quiz Arena','Completa el nombre, materia y tema.','/quiz-arena')
+    try:generated=ng_generate_questions(subject,topic,13)
+    except Exception as exc:return ng_error_page('Quiz Arena',str(exc),'/quiz-arena')
+    qs,tie_qs=generated[:10],generated[10:13];uid=ng_uid();code=''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',k=6))
     with ng_db() as con:
-        con.execute('INSERT INTO ng_rooms(code,host,title,questions,created) VALUES(?,?,?,?,?)',(code,uid,title,json.dumps(qs),time.time()))
-        con.execute('INSERT INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session['user'].get('name','Anfitrión'))[:40],time.time()))
+        con.execute('INSERT INTO ng_rooms(code,host,title,questions,created,subject,topic,max_players,seconds,tie_questions) VALUES(?,?,?,?,?,?,?,?,?,?)',(code,uid,title,json.dumps(qs,ensure_ascii=False),time.time(),subject,topic,limit,seconds,json.dumps(tie_qs,ensure_ascii=False)))
+        con.execute('INSERT INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session.get('user',{}).get('name','Anfitrión'))[:40],time.time()))
     return redirect('/quiz/sala/'+code)
 
 @app.route('/quiz/unirse',methods=['POST'])
@@ -4696,64 +4908,106 @@ def ng_quiz_join():
     if 'user' not in session:return redirect(url_for('login'))
     code=request.form.get('code','').upper().strip();uid=ng_uid()
     with ng_db() as con:
-        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not room or room['state']!='waiting':return 'La sala no existe o ya comenzó.',404
+        con.execute('BEGIN IMMEDIATE');room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+        if not room or room['state']!='waiting':return ng_error_page('Quiz Arena','La sala no existe o ya comenzó.','/quiz-arena')
         count=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=?',(code,)).fetchone()['n']
-        if count>=12:return 'La sala está llena (máximo 12 jugadores).',400
-        con.execute('INSERT OR IGNORE INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session['user'].get('name','Jugador'))[:40],time.time()))
+        if count>=room['max_players']:return ng_error_page('Quiz Arena','La sala está llena.','/quiz-arena')
+        con.execute('INSERT OR IGNORE INTO ng_players(code,uid,name,joined) VALUES(?,?,?,?)',(code,uid,str(session.get('user',{}).get('name','Jugador'))[:40],time.time()))
     return redirect('/quiz/sala/'+code)
 
 @app.route('/quiz/sala/<code>')
 def ng_quiz_room(code):
     if 'user' not in session:return redirect(url_for('login'))
+    uid=ng_uid()
     with ng_db() as con:
-        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone();players=con.execute('SELECT name,score,total_ms FROM ng_players WHERE code=? ORDER BY score DESC,total_ms ASC',(code,)).fetchall()
-    if not room:return 'Sala no encontrada',404
-    if not con.execute('SELECT 1 FROM ng_players WHERE code=? AND uid=?',(code,ng_uid())).fetchone():return 'No perteneces a esta sala.',403
-    host=room['host']==ng_uid()
-    html=f'''<header class="top"><a href="/quiz-arena">← Quiz Arena</a><h2>Sala {code}</h2><span class="pill">{len(players)}/12 jugadores</span></header><section class="panel"><h2>{escape(room['title'])}</h2><p>Comparte el código <b>{code}</b> con tus participantes.</p><div id="players">{''.join('<p>'+escape(p['name'])+'</p>' for p in players)}</div>{'<form method="post" action="/quiz/iniciar/'+code+'"><button>Iniciar partida</button></form>' if host and room['state']=='waiting' else ''}<div id="game"></div><div id="ranking"></div></section><script>const code='{code}';async function poll(){{let r=await fetch('/api/quiz/'+code);if(!r.ok)return;let d=await r.json();document.getElementById('players').innerHTML=d.players.map(p=>'<p>'+esc(p.name)+' · '+p.score+' puntos</p>').join('');if(d.state==='playing'&&d.question){{document.getElementById('game').innerHTML='<h3>Pregunta '+(d.index+1)+'</h3><p>'+esc(d.question.q)+'</p>'+d.question.opts.map((o,i)=>'<button style="display:block;width:100%;margin:6px 0" onclick="answer('+i+')">'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')}}if(d.state==='finished')document.getElementById('ranking').innerHTML='<h3>Clasificación final</h3>'+d.players.map((p,i)=>'<p>'+(i+1)+'. '+esc(p.name)+' — '+p.score+'</p>').join('')}}function esc(s){{return String(s).replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]))}}async function answer(i){{await fetch('/api/quiz/'+code+'/answer',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{answer:i}})}});poll()}}poll();setInterval(poll,1800);</script>'''
+        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+        if not room:return 'Sala no encontrada',404
+        if not con.execute('SELECT 1 FROM ng_players WHERE code=? AND uid=?',(code,uid)).fetchone():return 'No perteneces a esta sala.',403
+        players=con.execute('SELECT name,score,total_ms FROM ng_players WHERE code=? ORDER BY score DESC,total_ms ASC',(code,)).fetchall()
+    host=room['host']==uid
+    html=f'''<header class="top"><a href="/quiz-arena">← Quiz Arena</a><h2>Sala {code}</h2><span class="pill">{len(players)}/{room['max_players']} jugadores</span></header><section class="panel"><h2>{escape(room['title'])}</h2><p>{escape(room['subject'])} · {escape(room['topic'])}</p><p>Comparte este código: <b>{code}</b></p><div id="players">{''.join('<p>'+escape(p['name'])+' · '+str(p['score'])+' puntos</p>' for p in players)}</div>{'<form method="post" action="/quiz/iniciar/'+code+'"><button>Iniciar partida</button></form>' if host and room['state']=='waiting' else ''}<div id="game"></div><div id="ranking"></div></section>
+    <script>const code='{code}';let chosen=false,lastIndex=-1,lastRound='',avatarMap={{}};function esc(s){{return String(s).replace(/[&<>"']/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[c]))}}async function poll(loadAvatars=false){{let r=await fetch('/api/quiz/'+code+(loadAvatars?'?avatars=1':''));if(!r.ok)return;let d=await r.json();if(d.index!==lastIndex||d.round!==lastRound){{chosen=false;lastIndex=d.index;lastRound=d.round}}d.players.forEach(p=>{{if(p.avatar)avatarMap[p.name]=p.avatar}});document.getElementById('players').innerHTML=d.players.map(p=>'<div class="player-row">'+(p.avatar||avatarMap[p.name]||'')+'<span>'+esc(p.name)+' · '+p.score+' puntos</span></div>').join('');if(d.state==='playing'||d.state==='tie'){{if(d.question){{if(!d.answered&&!chosen){{document.getElementById('game').innerHTML='<p>Pregunta '+(d.index+1)+' · '+d.remaining+' s</p><h3>'+esc(d.question.q)+'</h3>'+d.question.opts.map((o,i)=>'<button class="choice" onclick="answer('+i+')">'+String.fromCharCode(65+i)+'. '+esc(o)+'</button>').join('')}}else if(d.answered)document.getElementById('game').innerHTML='<p>Respuesta registrada. Esperando a los demás jugadores…</p>'}}else document.getElementById('game').innerHTML='<p>Esperando al siguiente turno…</p>'}}if(d.state==='finished'){{document.getElementById('game').innerHTML='';document.getElementById('ranking').innerHTML='<h3>Clasificación final</h3>'+d.players.map((p,i)=>'<p>'+(p.place||i+1)+'. '+esc(p.name)+' — '+p.score+' puntos</p>').join('')+'<p>Las monedas se han acreditado una sola vez.</p>'}}}}async function answer(i){{chosen=true;document.querySelectorAll('.choice').forEach(b=>b.disabled=true);await fetch('/api/quiz/'+code+'/answer',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{answer:i}})}});poll()}}poll(true);setInterval(()=>poll(false),1000);</script><style>.player-row{{display:flex;align-items:center;gap:10px;margin:5px 0}}.player-row .chibi-avatar{{width:38px;height:50px}}.academy-avatar{{width:90px;height:100px;overflow:hidden}}.academy-avatar .chibi-avatar{{width:90px;height:120px}}.choice{{display:block;width:100%;text-align:left;margin:8px 0}}</style>'''
     return ng_page('Sala Quiz Arena',html)
 
 @app.route('/quiz/iniciar/<code>',methods=['POST'])
 def ng_quiz_start(code):
     if 'user' not in session:return redirect(url_for('login'))
     with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r or r['host']!=ng_uid():return 'No autorizado',403
-        con.execute("UPDATE ng_rooms SET state='playing',current=0 WHERE code=?",(code,))
+        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+        if not room or room['host']!=ng_uid():return 'No autorizado',403
+        if room['state']!='waiting':return 'La partida ya fue iniciada.',409
+        players_count=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=?',(code,)).fetchone()['n']
+        if players_count<2:return ng_error_page('Quiz Arena','Necesitas al menos 2 jugadores para iniciar la partida.','/quiz/sala/'+code)
+        con.execute("UPDATE ng_rooms SET state='playing',current=0,question_started=? WHERE code=?",(time.time(),code))
     return redirect('/quiz/sala/'+code)
 
 @app.route('/api/quiz/<code>')
 def ng_quiz_state(code):
     if 'user' not in session:return jsonify({'error':'Sesión requerida'}),401
+    uid=ng_uid()
     with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r:return jsonify({'error':'Sala no encontrada'}),404
-        players=con.execute('SELECT name,score,total_ms FROM ng_players WHERE code=? ORDER BY score DESC,total_ms ASC',(code,)).fetchall()
-        qs=json.loads(r['questions']);idx=r['current'];q=qs[idx] if r['state']=='playing' and idx<len(qs) else None
-    return jsonify({'state':r['state'],'index':idx,'question':({'q':q['q'],'opts':q['opts']} if q else None),'players':[dict(p) for p in players]})
+        room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+        if not room:return jsonify({'error':'Sala no encontrada'}),404
+        member=con.execute('SELECT * FROM ng_players WHERE code=? AND uid=?',(code,uid)).fetchone()
+        if not member:return jsonify({'error':'No perteneces a la sala'}),403
+        if room['state'] in ('playing','tie') and time.time()>=room['question_started']+room['seconds']:
+            con.execute('BEGIN IMMEDIATE')
+            ng_advance_room(con,room);room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+            member=con.execute('SELECT * FROM ng_players WHERE code=? AND uid=?',(code,uid)).fetchone()
+        if request.args.get('avatars')=='1':
+            players=[dict(p) for p in con.execute('SELECT p.uid,p.name,p.score,p.total_ms,p.tie_score,p.tie_ms,p.joined FROM ng_players p WHERE p.code=?',(code,)).fetchall()]
+            for player in players: player['avatar']=ng_avatar_svg(ng_avatar_for(player['uid'],'quiz'))
+        else:
+            players=[dict(p) for p in con.execute('SELECT name,score,total_ms,tie_score,tie_ms,joined FROM ng_players WHERE code=?',(code,)).fetchall()]
+        players=sorted(players,key=lambda p:(-p['score'],-p['tie_score'],p['tie_ms'],p['total_ms'],p['joined']))
+        for player in players: player.pop('uid',None)
+        if room['state']=='finished':
+            previous=None;place=0
+            for pos,p in enumerate(players,1):
+                key=(p['score'],p['tie_score'],p['tie_ms'])
+                if key!=previous:place=pos;previous=key
+                p['place']=place
+        q=None;answered=False;remaining=0;eligible=True
+        if room['state'] in ('playing','tie'):
+            eligible=(room['state']!='tie' or uid in json.loads(room['tie_players']))
+            qs=ng_room_questions(room);idx=room['current']
+            if eligible and idx<len(qs):
+                q=qs[idx];arr=json.loads(member['tie_answers'] if room['state']=='tie' else member['answers']);answered=len(arr)>idx
+                remaining=max(0,int(room['question_started']+room['seconds']-time.time()+0.999))
+    return jsonify({'state':room['state'],'round':room['state'],'index':room['current'],'question':({'q':q['q'],'opts':q['opts']} if q else None),'answered':answered,'eligible':eligible,'remaining':remaining,'players':players})
 
 @app.route('/api/quiz/<code>/answer',methods=['POST'])
 def ng_quiz_answer(code):
     if 'user' not in session:return jsonify({'error':'Sesión requerida'}),401
-    ans=(request.json or {}).get('answer');uid=ng_uid()
+    data=request.get_json(silent=True) or {};ans=data.get('answer');uid=ng_uid()
+    try:ans=int(ans)
+    except (TypeError,ValueError):return jsonify({'error':'Respuesta inválida'}),400
+    if not 0<=ans<=4:return jsonify({'error':'Elige una opción A-E'}),400
     with ng_db() as con:
-        r=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
-        if not r or r['state']!='playing':return jsonify({'error':'Partida no activa'}),400
+        con.execute('BEGIN IMMEDIATE');room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone()
+        if not room or room['state'] not in ('playing','tie'):return jsonify({'error':'Partida no activa'}),400
         p=con.execute('SELECT * FROM ng_players WHERE code=? AND uid=?',(code,uid)).fetchone()
         if not p:return jsonify({'error':'No perteneces a la sala'}),403
-        qs=json.loads(r['questions']);idx=r['current'];q=qs[idx]
-        answers=json.loads(p['answers'])
-        if len(answers)<=idx:
-            correct=int(ans)==q['correct'];answers.append({'i':idx,'correct':correct,'ms':1000})
-            con.execute('UPDATE ng_players SET score=score+?,total_ms=total_ms+?,answers=? WHERE code=? AND uid=?',(int(correct),1000,json.dumps(answers),code,uid))
-        done=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=? AND json_array_length(answers)>?',(code,idx)).fetchone()['n']
-        total=con.execute('SELECT COUNT(*) n FROM ng_players WHERE code=?',(code,)).fetchone()['n']
-        if done>=total:
-            next_idx=idx+1
-            if next_idx>=len(qs):con.execute("UPDATE ng_rooms SET state='finished' WHERE code=?",(code,))
-            else:con.execute('UPDATE ng_rooms SET current=? WHERE code=?',(next_idx,code))
-    return jsonify({'ok':True})
+        tie=room['state']=='tie';active=json.loads(room['tie_players']) if tie else []
+        if tie and uid not in active:return jsonify({'error':'Estás observando el desempate.'}),403
+        if time.time()>room['question_started']+room['seconds']:
+            ng_advance_room(con,room);return jsonify({'ok':False,'error':'Se terminó el tiempo.'}),409
+        idx=room['current'];qs=ng_room_questions(room);q=qs[idx];arr=json.loads(p['tie_answers'] if tie else p['answers'])
+        if len(arr)>idx:return jsonify({'ok':True,'duplicate':True})
+        elapsed=max(1,min(room['seconds']*1000,int((time.time()-room['question_started'])*1000)))
+        correct=ans==q['correct'];arr.append({'i':idx,'answer':ans,'correct':correct,'ms':elapsed})
+        if tie:con.execute('UPDATE ng_players SET tie_answers=?,tie_score=tie_score+?,tie_ms=tie_ms+? WHERE code=? AND uid=?',(json.dumps(arr),int(correct),elapsed,code,uid))
+        else:con.execute('UPDATE ng_players SET answers=?,score=score+?,total_ms=total_ms+? WHERE code=? AND uid=?',(json.dumps(arr),int(correct),elapsed,code,uid))
+        active=active if tie else [r['uid'] for r in con.execute('SELECT uid FROM ng_players WHERE code=?',(code,)).fetchall()]
+        done=0
+        for player_uid in active:
+            row=con.execute('SELECT answers,tie_answers FROM ng_players WHERE code=? AND uid=?',(code,player_uid)).fetchone()
+            a=json.loads(row['tie_answers'] if tie else row['answers']);done+=int(len(a)>idx)
+        if done>=len(active):
+            # Force the transition without waiting for the timer.
+            con.execute('UPDATE ng_rooms SET question_started=? WHERE code=?',(time.time()-room['seconds'],code))
+            room=con.execute('SELECT * FROM ng_rooms WHERE code=?',(code,)).fetchone();ng_advance_room(con,room)
+    return jsonify({'ok':True,'correct':correct})
 
 # El arranque siempre muestra selector; la IA se abre desde la tarjeta correspondiente.
 
