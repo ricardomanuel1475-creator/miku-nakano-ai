@@ -66,7 +66,7 @@ app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', "GOC
 oauth = OAuth(app)
 oauth.register(name='google', server_metadata_url='https://accounts.google.com/.well-known/openid-configuration', client_kwargs={'scope': 'openid email profile'})
 
-GROQ_API_KEY = os.environ.get('GROQ_API_KEY', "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")
+GROQ_API_KEY = os.environ.get('GROQ_API_KEY', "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")
 cliente = Groq(api_key=GROQ_API_KEY)
 
 ALLOWED_EXTENSIONS = {'txt', 'py', 'js', 'html', 'css', 'md', 'json', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'}
@@ -1859,6 +1859,155 @@ HTML = r"""
 </html>
 """
 
+
+# ==========================================
+# PANTALLA DE SELECCIÓN DE ESPACIOS
+# ==========================================
+HTML_SELECTOR = r"""
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#071426">
+    <title>Project Nakano: Genesis</title>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{width:100%;min-height:100%;font-family:'Segoe UI',Arial,sans-serif}
+        body{min-height:100vh;min-height:100dvh;overflow:hidden;color:#f4f8ff;background:radial-gradient(ellipse at 50% 110%,#18365c 0%,#0b1d36 48%,#040b18 100%)}
+        .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+        .stars{position:absolute;inset:0}
+        .star{position:absolute;border-radius:50%;background:#fff;box-shadow:0 0 5px 1px rgba(190,220,255,.55);animation:twinkle var(--duration) ease-in-out var(--delay) infinite}
+        @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.75)}50%{opacity:1;transform:scale(1.25)}}
+        .shooting-star{position:absolute;width:150px;height:2px;left:110%;top:var(--top);opacity:0;transform:rotate(-25deg);background:linear-gradient(90deg,transparent,rgba(180,220,255,.25),#fff);filter:drop-shadow(0 0 5px #9fd4ff);animation:shoot 1.35s linear forwards}
+        .shooting-star:after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 9px 3px #b9e2ff}
+        @keyframes shoot{0%{opacity:0;transform:translate(0,0) rotate(-25deg)}10%{opacity:1}85%{opacity:.9}100%{opacity:0;transform:translate(-145vw,65vh) rotate(-25deg)}}
+        .screen{position:relative;z-index:1;min-height:100vh;min-height:100dvh;width:100%;display:flex;flex-direction:column;padding:26px clamp(18px,5vw,70px) 22px}
+        .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+        .brand{font-size:clamp(1rem,2vw,1.35rem);font-weight:800;letter-spacing:.16em;color:#f4f8ff;text-shadow:0 0 18px rgba(140,195,255,.35)}
+        .profile-wrap{position:relative}
+        .profile-button{display:flex;align-items:center;gap:10px;padding:7px 12px 7px 7px;border:1px solid rgba(204,226,255,.55);border-radius:999px;background:transparent;color:#f4f8ff;cursor:pointer;transition:.2s}
+        .profile-button:hover,.profile-button[aria-expanded="true"]{border-color:#fff;background:rgba(255,255,255,.07)}
+        .avatar{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(218,235,255,.8);background:rgba(255,255,255,.08);font-weight:800;color:#fff}
+        .avatar img{width:100%;height:100%;object-fit:cover}
+        .profile-name{font-size:.88rem;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .profile-menu{display:none;position:absolute;right:0;top:calc(100% + 10px);width:230px;padding:14px;border:1px solid rgba(204,226,255,.4);border-radius:15px;background:rgba(5,17,34,.96);box-shadow:0 15px 40px rgba(0,0,0,.35);backdrop-filter:blur(12px);z-index:5}
+        .profile-menu.open{display:block}.profile-menu strong{display:block;margin-bottom:5px}.profile-menu small{display:block;color:#b9cbe3;overflow-wrap:anywhere;margin-bottom:13px}
+        .profile-menu a{display:block;text-decoration:none;color:#fff;padding:9px 10px;border:1px solid rgba(204,226,255,.25);border-radius:9px;margin-top:7px;font-size:.88rem}.profile-menu a:hover{background:rgba(255,255,255,.09)}
+        .intro{margin:auto auto 35px;text-align:center;padding-top:40px}
+        .intro h1{font-size:clamp(2rem,5vw,3.25rem);letter-spacing:.04em;font-weight:700;text-shadow:0 0 24px rgba(157,203,255,.35)}
+        .intro p{margin-top:12px;font-size:clamp(.95rem,2vw,1.12rem);color:#c9d9ef;letter-spacing:.04em}
+        .spaces{width:min(100%,1050px);margin:0 auto auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2.5vw,26px)}
+        .space-card{min-height:190px;padding:25px 15px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:17px;text-align:center;text-decoration:none;color:#f7faff;border:1px solid rgba(215,232,255,.65);border-radius:18px;background:transparent;backdrop-filter:blur(2px);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+        .space-card:hover{transform:translateY(-6px);border-color:#fff;box-shadow:0 0 22px rgba(159,205,255,.18);background:rgba(255,255,255,.035)}
+        .space-card:focus-visible,.profile-button:focus-visible{outline:3px solid #a9d5ff;outline-offset:4px}
+        .space-icon{width:58px;height:58px;display:grid;place-items:center;color:#e8f3ff;filter:drop-shadow(0 0 9px rgba(174,215,255,.25))}
+        .space-icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+        .space-card h2{font-size:clamp(.85rem,1.7vw,1.1rem);letter-spacing:.08em;font-weight:750;text-shadow:0 2px 9px #020812}
+        .profile-footer{margin:34px auto 0;display:flex;align-items:center;gap:10px;color:#e9f2ff;text-decoration:none;font-size:.9rem}
+        .profile-footer .avatar{width:34px;height:34px}
+        .hint{margin-top:18px;text-align:center;color:rgba(215,229,248,.62);font-size:.78rem}
+        @media(max-width:700px){.screen{padding:18px 16px}.intro{margin: auto auto 28px;padding-top:25px}.spaces{grid-template-columns:1fr;max-width:430px;gap:13px}.space-card{min-height:112px;padding:15px;flex-direction:row;justify-content:flex-start;text-align:left}.space-icon{width:44px;height:44px}.space-card h2{font-size:1rem}.profile-name{max-width:110px}.profile-footer{margin-top:24px}}
+        @media(max-height:650px) and (min-width:701px){.screen{padding-top:15px;padding-bottom:12px}.intro{padding-top:12px;margin-bottom:18px}.intro h1{font-size:2rem}.space-card{min-height:145px}.profile-footer{margin-top:18px}}
+        @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.shooting-star{display:none}}
+    </style>
+</head>
+<body>
+    <div class="sky" aria-hidden="true"><div class="stars" id="stars"></div><div id="comets"></div></div>
+    <main class="screen">
+        <header class="topbar">
+            <div class="brand">PROJECT NAKANO</div>
+            <div class="profile-wrap">
+                <button class="profile-button" id="profileButton" type="button" aria-expanded="false" aria-controls="profileMenu">
+                    <span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span>
+                    <span class="profile-name">{{ user_name }}</span><span aria-hidden="true">⌄</span>
+                </button>
+                <div class="profile-menu" id="profileMenu">
+                    <strong>{{ user_name }}</strong><small>{{ user_email }}</small>
+                    <a href="/logout">Cerrar sesión</a>
+                </div>
+            </div>
+        </header>
+        <section class="intro">
+            <h1>Bienvenido</h1>
+            <p>¿A dónde quieres entrar hoy?</p>
+        </section>
+        <nav class="spaces" aria-label="Seleccionar espacio">
+            <a class="space-card" href="/" aria-label="Entrar a Nakano AI">
+                <span class="space-icon"><svg viewBox="0 0 48 48"><path d="M24 5v5M24 38v5M5 24h5M38 24h5M10.6 10.6l3.6 3.6M33.8 33.8l3.6 3.6M37.4 10.6l-3.6 3.6M14.2 33.8l-3.6 3.6"/><path d="M24 14a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"/><path d="M20 22h8M20 26h5"/></svg></span>
+                <h2>NAKANO AI</h2>
+            </a>
+            <a class="space-card" href="/quiz-arena" aria-label="Entrar a Quiz Arena">
+                <span class="space-icon"><svg viewBox="0 0 48 48"><path d="m24 5 5.2 10.6L41 17.3l-8.5 8.3 2 11.8L24 31.8l-10.5 5.6 2-11.8L7 17.3l11.8-1.7L24 5Z"/><path d="M17 39h14M20 34v5M28 34v5"/></svg></span>
+                <h2>QUIZ ARENA</h2>
+            </a>
+            <a class="space-card" href="/nakano-academy" aria-label="Entrar a Nakano Academy">
+                <span class="space-icon"><svg viewBox="0 0 48 48"><path d="m4 17 20-10 20 10-20 10L4 17Z"/><path d="M12 22v11c7 6 17 6 24 0V22M44 18v13"/><path d="M18 39h12"/></svg></span>
+                <h2>NAKANO ACADEMY</h2>
+            </a>
+        </nav>
+        <a class="profile-footer" href="#" id="profileFooter"><span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span><span>Mi perfil y cuenta</span></a>
+        <div class="hint">Elige uno de los tres espacios para continuar</div>
+    </main>
+    <script>
+        (() => {
+            const stars = document.getElementById('stars');
+            const comets = document.getElementById('comets');
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            // Estrellas creadas localmente: no se descargan imágenes ni se usan APIs.
+            const total = Math.min(150, Math.max(75, Math.floor(innerWidth * innerHeight / 8500)));
+            for (let i = 0; i < total; i++) {
+                const star = document.createElement('span');
+                star.className = 'star';
+                const size = Math.random() * 2 + .6;
+                star.style.left = (Math.random() * 100) + '%';
+                star.style.top = (Math.random() * 100) + '%';
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.setProperty('--duration', (2 + Math.random() * 4) + 's');
+                star.style.setProperty('--delay', (-Math.random() * 5) + 's');
+                stars.appendChild(star);
+            }
+            function lanzarCometa() {
+                if (reduceMotion || document.hidden) return;
+                const comet = document.createElement('span');
+                comet.className = 'shooting-star';
+                comet.style.setProperty('--top', (5 + Math.random() * 65) + 'vh');
+                comets.appendChild(comet);
+                window.setTimeout(() => comet.remove(), 1600);
+            }
+            function programarCometa() {
+                if (reduceMotion) return;
+                window.setTimeout(() => {
+                    lanzarCometa();
+                    programarCometa();
+                }, 2000 + Math.random() * 3000);
+            }
+            programarCometa();
+            const profileButton = document.getElementById('profileButton');
+            const profileMenu = document.getElementById('profileMenu');
+            profileButton.addEventListener('click', () => {
+                const open = profileMenu.classList.toggle('open');
+                profileButton.setAttribute('aria-expanded', String(open));
+            });
+            document.addEventListener('click', e => {
+                if (!e.target.closest('.profile-wrap')) {
+                    profileMenu.classList.remove('open');
+                    profileButton.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.getElementById('profileFooter').addEventListener('click', e => {
+                e.preventDefault();
+                profileMenu.classList.add('open');
+                profileButton.setAttribute('aria-expanded', 'true');
+            });
+        })();
+    </script>
+</body>
+</html>
+"""
+
+
 # ==========================================
 # HTML ADMIN CHAT
 # ==========================================
@@ -2289,6 +2438,28 @@ HTML_ADMIN_CHAT = r"""
 # ==========================================
 # RUTAS PÚBLICAS
 # ==========================================
+@app.route('/selector')
+def selector():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    user = session.get('user', {})
+    user_name = str(user.get('name', 'Usuario'))
+    user_email = str(user.get('email', ''))
+    avatar_url = user.get('picture', '')
+    return render_template_string(HTML_SELECTOR, user_name=user_name, user_email=user_email, avatar_url=avatar_url)
+
+@app.route('/quiz-arena')
+def quiz_arena_pendiente():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template_string('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quiz Arena</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#071426;color:#fff;font-family:Arial;text-align:center"><main><h1>QUIZ ARENA</h1><p>Este espacio todavía no está integrado en el código que enviaste.</p><a href="/selector" style="color:#b9dcff">Volver a seleccionar espacio</a></main></body></html>')
+
+@app.route('/nakano-academy')
+def nakano_academy_pendiente():
+    if 'user' not in session:
+        return redirect(url_for('login'))
+    return render_template_string('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nakano Academy</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#071426;color:#fff;font-family:Arial;text-align:center"><main><h1>NAKANO ACADEMY</h1><p>Este espacio todavía no está integrado en el código que enviaste.</p><a href="/selector" style="color:#b9dcff">Volver a seleccionar espacio</a></main></body></html>')
+
 @app.route('/')
 def index():
     if 'user' not in session:
@@ -2349,7 +2520,7 @@ def authorize():
         session['user'] = user_info
         session['user_id'] = user_info.get('email')
         session.permanent = True
-    return redirect('/')
+    return redirect(url_for('selector'))
 
 @app.route('/logout')
 def logout():
