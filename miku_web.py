@@ -1901,6 +1901,10 @@ HTML_SELECTOR = r"""
         .hint{margin-top:18px;text-align:center;color:rgba(215,229,248,.62);font-size:.78rem}
         @media(max-width:700px){.screen{padding:18px 16px}.intro{margin: auto auto 28px;padding-top:25px}.spaces{grid-template-columns:1fr;max-width:430px;gap:13px}.space-card{min-height:112px;padding:15px;flex-direction:row;justify-content:flex-start;text-align:left}.space-icon{width:44px;height:44px}.space-card h2{font-size:1rem}.profile-name{max-width:110px}.profile-footer{margin-top:24px}}
         @media(max-height:650px) and (min-width:701px){.screen{padding-top:15px;padding-bottom:12px}.intro{padding-top:12px;margin-bottom:18px}.intro h1{font-size:2rem}.space-card{min-height:145px}.profile-footer{margin-top:18px}}
+        .sky canvas{position:absolute;inset:0;display:block}
+        .space-card{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);background:rgba(8,18,46,.40)!important}
+        .space-card:hover{background:rgba(20,40,84,.5)!important;box-shadow:0 0 34px rgba(159,205,255,.28)}
+        .intro h1,.intro p{text-shadow:0 2px 14px rgba(0,0,20,.7)}
         @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.shooting-star{display:none}}
     </style>
 </head>
@@ -1909,7 +1913,7 @@ HTML_SELECTOR = r"""
       <div class="petalos-container"><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div><div class="petalo"></div></div>
       <div class="texto-porcentaje" id="texto-porcentaje">0%</div><div class="barra-carga-container"><div class="barra-carga" id="mi-barra"></div></div>
     </div>
-    <div class="sky" aria-hidden="true"><div class="stars" id="stars"></div><div id="comets"></div></div>
+    <div class="sky" aria-hidden="true"><canvas id="skycv"></canvas></div>
     <main class="screen">
         <header class="topbar">
             <div class="brand">PROJECT NAKANO</div><div class="selector-gear"><button id="selectorGear" aria-label="Configuración">⚙️</button><div id="selectorGearMenu"><a href="/perfil">Mi perfil</a><a href="/configuracion">Configuración y reportes</a><a href="/logout">Cerrar sesión</a></div></div>
@@ -1941,43 +1945,12 @@ HTML_SELECTOR = r"""
         <a class="profile-footer" href="/perfil" id="profileFooter"><span class="avatar">{% if avatar_url %}<img src="{{ avatar_url }}" alt="Avatar">{% else %}{{ user_name[:1]|upper }}{% endif %}</span><span>Mi perfil</span></a>
         <div class="hint">Elige uno de los dos espacios para continuar</div>
     </main>
+    <script>{{ scene_js|safe }}</script>
     <script>
         (() => {
             const loading=document.getElementById('loading-screen'),bar=document.getElementById('mi-barra'),label=document.getElementById('texto-porcentaje');
             let pct=0;const tick=setInterval(()=>{pct=Math.min(100,pct+Math.ceil(Math.random()*7));bar.style.width=pct+'%';label.textContent=pct+'%';if(pct>=100){clearInterval(tick);setTimeout(()=>loading.classList.add('hidden'),250)}},75);
-            const stars = document.getElementById('stars');
-            const comets = document.getElementById('comets');
-            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            // Estrellas creadas localmente: no se descargan imágenes ni se usan APIs.
-            const total = Math.min(150, Math.max(75, Math.floor(innerWidth * innerHeight / 8500)));
-            for (let i = 0; i < total; i++) {
-                const star = document.createElement('span');
-                star.className = 'star';
-                const size = Math.random() * 2 + .6;
-                star.style.left = (Math.random() * 100) + '%';
-                star.style.top = (Math.random() * 100) + '%';
-                star.style.width = size + 'px';
-                star.style.height = size + 'px';
-                star.style.setProperty('--duration', (2 + Math.random() * 4) + 's');
-                star.style.setProperty('--delay', (-Math.random() * 5) + 's');
-                stars.appendChild(star);
-            }
-            function lanzarCometa() {
-                if (reduceMotion || document.hidden) return;
-                const comet = document.createElement('span');
-                comet.className = 'shooting-star';
-                comet.style.setProperty('--top', (5 + Math.random() * 65) + 'vh');
-                comets.appendChild(comet);
-                window.setTimeout(() => comet.remove(), 1600);
-            }
-            function programarCometa() {
-                if (reduceMotion) return;
-                window.setTimeout(() => {
-                    lanzarCometa();
-                    programarCometa();
-                }, 2000 + Math.random() * 3000);
-            }
-            programarCometa();
+            try { NakanoScene('skycv', 'night'); } catch (e) { console.log('Cielo:', e); }
             const selectorGear=document.getElementById('selectorGear'),selectorGearMenu=document.getElementById('selectorGearMenu');selectorGear.addEventListener('click',()=>selectorGearMenu.classList.toggle('open'));
             const profileButton = document.getElementById('profileButton');
             const profileMenu = document.getElementById('profileMenu');
@@ -2441,7 +2414,7 @@ def selector():
     user_name = str(user.get('name', 'Usuario'))
     user_email = str(user.get('email', ''))
     avatar_url = user.get('picture', '')
-    return render_template_string(HTML_SELECTOR, user_name=user_name, user_email=user_email, avatar_url=avatar_url)
+    return render_template_string(HTML_SELECTOR, user_name=user_name, user_email=user_email, avatar_url=avatar_url, scene_js=NG_SCENE_JS)
 
 @app.route('/nakano-ai')
 def index():
@@ -4520,6 +4493,7 @@ input,select,textarea{width:100%;margin-top:4px;padding:10px;border-radius:10px;
 .pill{display:inline-block;padding:6px 12px;border:1px solid #6b93bf;border-radius:999px;text-decoration:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.stat{border:1px solid #3d6491;border-radius:12px;padding:12px;text-align:center;background:#0a1c33}.stat b{display:block;font-size:1.6rem}
 .bar{height:8px;border-radius:6px;background:#1b3552;overflow:hidden}.bar i{display:block;height:100%;background:#4aa3df}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tabs button.on{background:#2a7a4b;color:#fff;border-color:#8fe0ae}button.ghost{background:transparent;padding:6px 10px}button.alt{background:#5b3f8a;border-color:#b79be0;color:#fff}
 @media(max-width:600px){.wrap{padding:12px 12px 50px}}
 </style>'''
 
@@ -4601,11 +4575,552 @@ html[data-theme=dark] .md-heading{color:#8fc3ee}
 html[data-theme=dark] .ngbar .ng-prof{color:#e6f0ff}
 </style>'''
 
-def ng_page(title, body):
+NG_SCENE_JS = r'''(function(){
+'use strict';
+var TAU=Math.PI*2;
+function rnd(a,b){return a+Math.random()*(b-a)}
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+function lerp(a,b,t){return a+(b-a)*t}
+function smooth(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+function hx(c){return [parseInt(c.substr(1,2),16),parseInt(c.substr(3,2),16),parseInt(c.substr(5,2),16)]}
+function mix(a,b,t){return [lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]}
+function rgba(c,a){return 'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+(a==null?1:a)+')'}
+function seeded(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function Scene(cv,mode,opts){
+  opts=opts||{};
+  var ctx=cv.getContext('2d');
+  var W=0,H=0,DPR=1,mobile=false,reduce=false;
+  try{reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  var calm=!!opts.calm;
+  var forced=null;
+  try{var q=new URLSearchParams(location.search).get('hora');if(q!==null&&q!=='')forced=parseFloat(q)}catch(e){}
+  var mouse={x:0,y:0,tx:0,ty:0};
+  var stars=[],shoots=[],birds=[],flies=[],petals=[],clouds=[],consts=[];
+  var bg=null,tree=null,moonSpr=null;
+  var T=0,last=0,nextShoot=1.5,nextBird=3,nextConst=2,running=true,rafId=0;
+
+  function hourNow(){
+    if(forced!==null&&!isNaN(forced))return forced;
+    var d=new Date();return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600;
+  }
+
+  function resize(){
+    DPR=Math.min(window.devicePixelRatio||1,1.5);
+    W=window.innerWidth;H=window.innerHeight;
+    mobile=W<700;
+    cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
+    cv.style.width=W+'px';cv.style.height=H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    build();
+    if(reduce)frame(0,true);
+  }
+
+  /* ---------- utilidades de dibujo compartidas ---------- */
+  function ridge(c,baseY,amp,seed,freq){
+    var r=seeded(seed),p=[];
+    var a1=r()*6,a2=r()*6,a3=r()*6;
+    c.beginPath();c.moveTo(-10,H+10);
+    for(var x=-10;x<=W+10;x+=6){
+      var y=baseY+Math.sin(x*freq+a1)*amp+Math.sin(x*freq*2.3+a2)*amp*.5+Math.sin(x*freq*5.1+a3)*amp*.22;
+      c.lineTo(x,y);
+    }
+    c.lineTo(W+10,H+10);c.closePath();
+  }
+  function ridgeY(x,baseY,amp,seed,freq){
+    var r=seeded(seed);var a1=r()*6,a2=r()*6,a3=r()*6;
+    return baseY+Math.sin(x*freq+a1)*amp+Math.sin(x*freq*2.3+a2)*amp*.5+Math.sin(x*freq*5.1+a3)*amp*.22;
+  }
+  function glow(c,x,y,r,col,a){
+    var g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,rgba(col,a));g.addColorStop(.4,rgba(col,a*.35));g.addColorStop(1,rgba(col,0));
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  }
+  function drawBird(c,b,col){
+    var s=10*b.size,f=Math.sin(b.phase);
+    c.save();c.translate(b.x,b.y);
+    c.strokeStyle=col;c.lineWidth=Math.max(1.1,1.7*b.size);c.lineCap='round';c.lineJoin='round';
+    c.beginPath();
+    c.moveTo(-s,-f*s*.62);c.quadraticCurveTo(-s*.5,-s*.38*(0.4+f*.6)-s*.1,0,0);
+    c.quadraticCurveTo(s*.5,-s*.38*(0.4+f*.6)-s*.1,s,-f*s*.62);
+    c.stroke();c.restore();
+  }
+  function spawnBirds(yMin,yMax){
+    var dir=Math.random()<.5?1:-1,size=rnd(.7,1.5)*(mobile?.8:1);
+    var y=rnd(yMin,yMax)*H,n=Math.random()<.4?1:(3+Math.floor(Math.random()*5));
+    var sp=rnd(50,100)*(.6+size*.4)*(dir);
+    var x0=dir>0?-40:W+40;
+    for(var i=0;i<n;i++){
+      var rank=Math.ceil(i/2),side=i%2?1:-1;
+      birds.push({x:x0-dir*rank*26*size,y:y+(i?side*rank*11*size:0),vx:sp*(1+rnd(-.04,.04)),size:size,phase:rnd(0,TAU),fs:rnd(7,10),bob:rnd(0,TAU)});
+    }
+  }
+  function spawnShoot(x,y,delay){
+    var dir=Math.random()<.5?1:-1;
+    var a=rnd(.22,1.15),sp=rnd(650,1100);
+    shoots.push({x:x==null?rnd(-.05,1.05)*W:x,y:y==null?rnd(0,.55)*H:y,vx:dir*Math.cos(a)*sp,vy:Math.sin(a)*sp,len:rnd(110,260),age:-(delay||0),dur:rnd(.7,1.3),w:rnd(1.3,2.4),hue:Math.random()<.25?[255,225,170]:(Math.random()<.3?[190,225,255]:[255,255,255])});
+  }
+  function drawShoot(c,s){
+    if(s.age<0)return;
+    var p=s.age/s.dur;if(p>1)return;
+    var hx_=s.x+s.vx*s.age,hy_=s.y+s.vy*s.age;
+    var sp=Math.sqrt(s.vx*s.vx+s.vy*s.vy),ux=s.vx/sp,uy=s.vy/sp;
+    var a=Math.sin(Math.min(1,p*1.15)*Math.PI);
+    a=Math.pow(clamp(a,0,1),.7);
+    var tx=hx_-ux*s.len,ty=hy_-uy*s.len;
+    var g=c.createLinearGradient(hx_,hy_,tx,ty);
+    g.addColorStop(0,rgba(s.hue,a));g.addColorStop(.25,rgba(s.hue,a*.45));g.addColorStop(1,rgba(s.hue,0));
+    c.strokeStyle=g;c.lineWidth=s.w;c.lineCap='round';
+    c.beginPath();c.moveTo(hx_,hy_);c.lineTo(tx,ty);c.stroke();
+    glow(c,hx_,hy_,9+s.w*3,s.hue,a*.9);
+  }
+  function stepShoots(dt,allow,rate){
+    if(allow){
+      nextShoot-=dt;
+      if(nextShoot<=0){
+        if(Math.random()<.2){var n=3+Math.floor(Math.random()*3);for(var i=0;i<n;i++)spawnShoot(null,null,i*rnd(.15,.5))}
+        else spawnShoot();
+        nextShoot=rnd(1.6,4.2)*rate;
+      }
+    }
+    for(var i=shoots.length-1;i>=0;i--){shoots[i].age+=dt;if(shoots[i].age>shoots[i].dur)shoots.splice(i,1)}
+  }
+  function stepBirds(dt,allow,yMin,yMax){
+    if(allow){
+      nextBird-=dt;
+      if(nextBird<=0){spawnBirds(yMin,yMax);nextBird=rnd(6,13)}
+    }
+    for(var i=birds.length-1;i>=0;i--){
+      var b=birds[i];b.x+=b.vx*dt;b.phase+=b.fs*dt;b.bob+=dt;b.y+=Math.sin(b.bob*1.3)*.22;
+      if(b.x<-140||b.x>W+140)birds.splice(i,1);
+    }
+  }
+
+  /* ---------- ESCENA NOCHE (selector) ---------- */
+  function buildNight(){
+    var c=document.createElement('canvas');c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);
+    var g=c.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);
+    var r=seeded(7);
+    var sky=g.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#01030d');sky.addColorStop(.35,'#071230');sky.addColorStop(.7,'#141a4e');sky.addColorStop(.9,'#2d2466');sky.addColorStop(1,'#4a2f7a');
+    g.fillStyle=sky;g.fillRect(0,0,W,H);
+    /* nebulosas */
+    glow(g,W*.22,H*.30,Math.max(W,H)*.34,[120,70,190],.20);
+    glow(g,W*.70,H*.52,Math.max(W,H)*.30,[30,140,180],.14);
+    glow(g,W*.46,H*.16,Math.max(W,H)*.26,[190,70,130],.12);
+    glow(g,W*.88,H*.18,Math.max(W,H)*.22,[80,90,200],.14);
+    /* via lactea */
+    var x1=-W*.05,y1=H*.78,x2=W*1.05,y2=H*.06,dx=x2-x1,dy=y2-y1,L=Math.sqrt(dx*dx+dy*dy),nx=-dy/L,ny=dx/L;
+    for(var i=0;i<9;i++){var t=i/8;glow(g,x1+dx*t+nx*rnd(-20,20),y1+dy*t+ny*rnd(-20,20),Math.max(W,H)*.19,i%2?[170,190,255]:[255,215,230],.085)}
+    var nd=mobile?1300:2600;
+    for(var k=0;k<nd;k++){
+      var t2=r(),off=(r()+r()+r()-1.5)*Math.max(W,H)*.13;
+      var px=x1+dx*t2+nx*off,py=y1+dy*t2+ny*off;
+      var a=(1-Math.min(1,Math.abs(off)/(Math.max(W,H)*.2)))*(.25+r()*.55);
+      g.fillStyle='rgba('+(200+r()*55|0)+','+(205+r()*50|0)+',255,'+a.toFixed(3)+')';
+      g.fillRect(px,py,r()<.1?1.6:.9,r()<.1?1.6:.9);
+    }
+    /* montañas */
+    var u=H/800;
+    var layers=[[.80,46*u,11,.0042,'#1a1f52','#0d1236',.22],[.855,40*u,23,.0061,'#121540','#080c26',.0],[.92,30*u,31,.0088,'#0a0e2a','#04061a',.0]];
+    layers.forEach(function(L,idx){
+      var by=H*L[0];
+      var gr=g.createLinearGradient(0,by-L[1]*1.5,0,H);gr.addColorStop(0,L[4]);gr.addColorStop(1,L[5]);
+      ridge(g,by,L[1],L[2],L[3]);g.fillStyle=gr;g.fill();
+      if(idx===0){ /* borde iluminado por la luna */
+        g.strokeStyle='rgba(170,190,255,.18)';g.lineWidth=1.2;g.beginPath();
+        for(var x=-10;x<=W+10;x+=6){var y=ridgeY(x,by,L[1],L[2],L[3]);if(x===-10)g.moveTo(x,y);else g.lineTo(x,y)}
+        g.stroke();
+      }
+    });
+    /* pinos en primer plano */
+    var by3=H*.92,pr=seeded(99);
+    for(var x=-6;x<W+10;x+=10+pr()*16){
+      var yb=ridgeY(x,by3,30*u,31,.0088)+4,h=(18+pr()*34)*u,w=h*.36;
+      g.fillStyle=pr()<.5?'#03050f':'#050818';
+      for(var tier=0;tier<3;tier++){
+        var ty=yb-h*(tier*.3),tw=w*(1-tier*.22),th=h*.52;
+        g.beginPath();g.moveTo(x-tw,ty);g.lineTo(x,ty-th);g.lineTo(x+tw,ty);g.closePath();g.fill();
+      }
+      g.fillRect(x-1,yb-2,2,6*u);
+    }
+    /* bruma baja */
+    var mg=g.createLinearGradient(0,H*.74,0,H*.94);mg.addColorStop(0,'rgba(150,140,230,0)');mg.addColorStop(.6,'rgba(150,140,230,.10)');mg.addColorStop(1,'rgba(150,140,230,0)');
+    g.fillStyle=mg;g.fillRect(0,H*.74,W,H*.2);
+    bg=c;
+    /* luna */
+    var R=clamp(Math.min(W,H)*.075,32,78),sp=document.createElement('canvas'),S=Math.ceil(R*9);
+    sp.width=S;sp.height=S;var m=sp.getContext('2d'),cx=S/2,cy=S/2;
+    glow(m,cx,cy,R*4.4,[170,190,255],.35);glow(m,cx,cy,R*2.2,[255,248,225],.35);
+    var mg2=m.createRadialGradient(cx-R*.3,cy-R*.3,R*.1,cx,cy,R);
+    mg2.addColorStop(0,'#fffdf0');mg2.addColorStop(.7,'#f3efd6');mg2.addColorStop(1,'#d9d4b6');
+    m.fillStyle=mg2;m.beginPath();m.arc(cx,cy,R,0,TAU);m.fill();
+    var cr=seeded(5);m.save();m.beginPath();m.arc(cx,cy,R,0,TAU);m.clip();
+    for(var j=0;j<11;j++){var a2=cr()*TAU,d=cr()*R*.8,rr=R*(.07+cr()*.15);m.fillStyle='rgba(120,115,95,'+(.08+cr()*.1).toFixed(2)+')';m.beginPath();m.arc(cx+Math.cos(a2)*d,cy+Math.sin(a2)*d,rr,0,TAU);m.fill()}
+    m.restore();
+    moonSpr={c:sp,R:R,S:S};
+  }
+  function initNight(){
+    var n=Math.round(W*H/(mobile?4200:3400));n=clamp(n,140,520);
+    stars=[];
+    var cols=[[255,255,255],[190,220,255],[255,235,190],[255,205,220]];
+    for(var i=0;i<n;i++){
+      var big=Math.random()<.07;
+      stars.push({x:Math.random()*W,y:Math.random()*H*.86,r:big?rnd(1.3,2.1):rnd(.4,1.2),ph:rnd(0,TAU),sp:rnd(.6,2.4),col:cols[Math.random()<.6?0:1+Math.floor(Math.random()*3)],big:big,z:rnd(.2,1)});
+    }
+    flies=[];
+    for(var k=0;k<(mobile?14:26);k++)flies.push({x:Math.random()*W,y:H*rnd(.78,.97),ph:rnd(0,TAU),sp:rnd(.3,.9),r:rnd(1.2,2.4)});
+    consts=[];
+    for(var c=0;c<2;c++)newConst(c*7);
+  }
+  var PATTERNS=[[[0,0],[.5,.35],[1.1,.3],[1.6,.85],[2.2,.7]],[[0,0],[.7,-.3],[1.4,0],[1.1,.9],[.3,.8]],[[0,.4],[.6,0],[1.2,.5],[1.8,.1],[2.3,.6],[1.5,1.1]],[[0,0],[.4,.6],[1,.9],[1.7,.6],[1.9,0]]];
+  function newConst(off){
+    var p=PATTERNS[Math.floor(Math.random()*PATTERNS.length)],sc=clamp(Math.min(W,H)*.09,45,90)*rnd(.8,1.2);
+    var ox=rnd(.05,.7)*W,oy=rnd(.08,.5)*H;
+    consts.push({pts:p.map(function(q){return[ox+q[0]*sc,oy+q[1]*sc]}),age:-(off||0),dur:rnd(11,16)});
+  }
+  function frameNight(dt){
+    mouse.x+=(mouse.tx-mouse.x)*.04;mouse.y+=(mouse.ty-mouse.y)*.04;
+    ctx.drawImage(bg,0,0,W,H);
+    /* estrellas */
+    for(var i=0;i<stars.length;i++){
+      var s=stars[i],tw=.55+.45*Math.sin(T*s.sp+s.ph),px=s.x+mouse.x*s.z*14,py=s.y+mouse.y*s.z*9;
+      var a=clamp(tw,0,1);
+      ctx.fillStyle=rgba(s.col,a);
+      ctx.beginPath();ctx.arc(px,py,s.r,0,TAU);ctx.fill();
+      if(s.big){
+        glow(ctx,px,py,s.r*7,s.col,.32*a);
+        ctx.strokeStyle=rgba(s.col,.55*a);ctx.lineWidth=.8;ctx.beginPath();
+        var L=s.r*6*(.7+.3*a);ctx.moveTo(px-L,py);ctx.lineTo(px+L,py);ctx.moveTo(px,py-L);ctx.lineTo(px,py+L);ctx.stroke();
+      }
+    }
+    /* constelaciones */
+    for(var c=consts.length-1;c>=0;c--){
+      var k=consts[c];k.age+=dt;if(k.age<0)continue;
+      var p=k.age/k.dur;if(p>1){consts.splice(c,1);newConst(0);continue}
+      var al=Math.sin(p*Math.PI);al=Math.pow(clamp(al*1.4,0,1),1.2);
+      ctx.strokeStyle='rgba(170,200,255,'+(al*.35).toFixed(3)+')';ctx.lineWidth=.9;ctx.beginPath();
+      k.pts.forEach(function(q,ix){if(ix)ctx.lineTo(q[0]+mouse.x*8,q[1]+mouse.y*5);else ctx.moveTo(q[0]+mouse.x*8,q[1]+mouse.y*5)});ctx.stroke();
+      k.pts.forEach(function(q){glow(ctx,q[0]+mouse.x*8,q[1]+mouse.y*5,7,[200,225,255],al*.8);ctx.fillStyle='rgba(255,255,255,'+(al*.95).toFixed(3)+')';ctx.beginPath();ctx.arc(q[0]+mouse.x*8,q[1]+mouse.y*5,1.6,0,TAU);ctx.fill()});
+    }
+    /* aurora */
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    var auroras=[[.20,[60,255,170],.20,1.0],[.27,[90,170,255],.15,1.35],[.17,[200,110,255],.12,.8]];
+    auroras.forEach(function(A,ix){
+      var top0=H*A[0],hgt=H*.34,col=A[1];
+      for(var x=0;x<W;x+=6){
+        var wv=Math.sin(x*.0042*A[3]+T*.18*A[3]+ix*2)*H*.05+Math.sin(x*.011+T*.27+ix)*H*.018;
+        var amp=.5+.5*Math.sin(x*.0075+T*.33+ix*1.7);amp=Math.pow(amp,1.6);
+        var hh=Math.round(hgt*(.35+.65*amp)),y0=Math.round(top0+wv);
+        var ag=ctx.createLinearGradient(0,y0,0,y0+hh);
+        var al=A[2]*(.35+.65*amp)*(.8+.2*Math.sin(T*.6+ix+x*.01));
+        ag.addColorStop(0,rgba(col,0));ag.addColorStop(.18,rgba(col,al));ag.addColorStop(.55,rgba(col,al*.45));ag.addColorStop(1,rgba(col,0));
+        ctx.fillStyle=ag;ctx.fillRect(x,y0,6,hh);
+      }
+    });
+    ctx.restore();
+    /* luna */
+    var mx=W*(mobile?.74:.80)+mouse.x*6,my=H*(mobile?.16:.21)+mouse.y*4;
+    var pulse=1+.03*Math.sin(T*.8);
+    ctx.globalAlpha=.9+.1*Math.sin(T*.8);ctx.drawImage(moonSpr.c,mx-moonSpr.S/2*pulse,my-moonSpr.S/2*pulse,moonSpr.S*pulse,moonSpr.S*pulse);ctx.globalAlpha=1;
+    /* nubes finas que cruzan la luna */
+    for(var q=0;q<3;q++){
+      var cxp=((T*(5+q*3)+q*W*.4)%(W+500))-250,cyp=H*(.12+q*.13);
+      ctx.save();ctx.translate(cxp,cyp);ctx.scale(1,.16);
+      var cg=ctx.createRadialGradient(0,0,0,0,0,230);cg.addColorStop(0,'rgba(170,185,240,.11)');cg.addColorStop(1,'rgba(170,185,240,0)');
+      ctx.fillStyle=cg;ctx.beginPath();ctx.arc(0,0,230,0,TAU);ctx.fill();ctx.restore();
+    }
+    /* estrellas fugaces */
+    stepShoots(dt,!reduce,1);
+    shoots.forEach(function(s){drawShoot(ctx,s)});
+    /* aves */
+    stepBirds(dt,!reduce,.08,.5);
+    birds.forEach(function(b){drawBird(ctx,b,'rgba(10,14,40,.82)')});
+    /* luciernagas */
+    flies.forEach(function(f){
+      f.ph+=dt*f.sp;var x=f.x+Math.sin(f.ph*1.3)*26,y=f.y+Math.cos(f.ph)*14;
+      var a=.35+.65*Math.max(0,Math.sin(f.ph*2.1));
+      glow(ctx,x,y,f.r*6,[255,220,120],.55*a);ctx.fillStyle='rgba(255,245,200,'+a.toFixed(2)+')';ctx.beginPath();ctx.arc(x,y,f.r*.6,0,TAU);ctx.fill();
+    });
+  }
+
+  /* ---------- ESCENA CEREZO (Academy) ---------- */
+  var SKY=[ [0,'#040818','#101c46'],[4.5,'#0d1a45','#4b3f7a'],[5.75,'#2a3a7a','#f59a6a'],[7,'#5fa3e8','#ffc98f'],[9,'#4aa3f0','#bfe4ff'],[12,'#2f86e6','#a6d8ff'],[15,'#3c8fe0','#bfe0ff'],[17,'#5b86d0','#ffd2a0'],[18,'#4a4f9e','#ff8a5c'],[19,'#2b2d6e','#d2578a'],[20,'#111a4e','#55407f'],[21.5,'#060c26','#17255a'],[24,'#040818','#101c46'] ];
+  function skyAt(h){
+    for(var i=0;i<SKY.length-1;i++){
+      if(h>=SKY[i][0]&&h<=SKY[i+1][0]){
+        var t=smooth(SKY[i][0],SKY[i+1][0],h);
+        return [mix(hx(SKY[i][1]),hx(SKY[i+1][1]),t),mix(hx(SKY[i][2]),hx(SKY[i+1][2]),t)];
+      }
+    }
+    return [hx(SKY[0][1]),hx(SKY[0][2])];
+  }
+  function nightK(h){ /* 1 de noche, 0 de dia */
+    if(h<5)return 1;if(h<6.6)return 1-smooth(5,6.6,h);
+    if(h<18.2)return 0;if(h<20.4)return smooth(18.2,20.4,h);return 1;
+  }
+  function warmK(h){ /* atardecer/amanecer */
+    return Math.max(Math.exp(-Math.pow((h-6.4)/.85,2)),Math.exp(-Math.pow((h-18.1)/1.0,2)));
+  }
+  var TR=seeded(2024);
+  function buildTree(){
+    var th=Math.min(H*(mobile?.5:.80),740),tw=th*1.15;
+    var sp=document.createElement('canvas');sp.width=Math.round(tw);sp.height=Math.round(th);
+    var g=sp.getContext('2d'),r=seeded(31),tips=[],segs=[];
+    function branch(x,y,ang,len,wid,depth){
+      var x2=x+Math.cos(ang)*len,y2=y+Math.sin(ang)*len;
+      segs.push([x,y,x2,y2,wid,depth]);
+      if(depth>=3)tips.push([x2,y2,depth]);
+      if(depth>=7){tips.push([x2,y2,depth]);return}
+      var n=depth<2?2:(r()<.55?3:2);
+      for(var i=0;i<n;i++){
+        var da=(i-(n-1)/2)*rnd2(.38,.62)+rnd2(-.22,.22);
+        branch(x2,y2,ang+da,len*rnd2(.7,.82),wid*.68,depth+1);
+      }
+    }
+    function rnd2(a,b){return a+r()*(b-a)}
+    var bx=tw*.46,by=th;
+    /* tronco grueso y curvo */
+    var trunk=[[bx,by],[bx-th*.02,by-th*.11],[bx+th*.02,by-th*.21],[bx-th*.01,by-th*.29]];
+    g.lineCap='round';g.lineJoin='round';
+    for(var i=0;i<trunk.length-1;i++){
+      var wv=th*.052*(1-i*.16);
+      g.strokeStyle='#3b2522';g.lineWidth=wv;g.beginPath();g.moveTo(trunk[i][0],trunk[i][1]);g.lineTo(trunk[i+1][0],trunk[i+1][1]);g.stroke();
+    }
+    branch(bx-th*.01,by-th*.29,-Math.PI/2-.12,th*.13,th*.034,1);
+    branch(bx-th*.01,by-th*.27,-Math.PI/2-.95,th*.125,th*.026,2);
+    branch(bx-th*.01,by-th*.25,-Math.PI/2+.9,th*.125,th*.026,2);
+    branch(bx-th*.01,by-th*.22,-Math.PI/2-1.35,th*.10,th*.02,3);
+    branch(bx-th*.01,by-th*.21,-Math.PI/2+1.3,th*.10,th*.02,3);
+    /* ramas */
+    segs.sort(function(a,b){return a[5]-b[5]});
+    segs.forEach(function(s){
+      g.strokeStyle=s[5]<3?'#3b2522':'#4a2f2a';g.lineWidth=Math.max(1,s[4]);g.beginPath();g.moveTo(s[0],s[1]);g.lineTo(s[2],s[3]);g.stroke();
+    });
+    /* luz en el tronco */
+    g.strokeStyle='rgba(255,210,190,.10)';g.lineWidth=th*.012;g.beginPath();g.moveTo(bx-th*.012,by);g.lineTo(bx-th*.02,by-th*.30);g.stroke();
+    /* flores */
+    var pal=['#ffd6e2','#ffc2d4','#ffb3c9','#ff9fbc','#fff0f5','#ffcadb'];
+    var minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+    tips.forEach(function(t){minx=Math.min(minx,t[0]);maxx=Math.max(maxx,t[0]);miny=Math.min(miny,t[1]);maxy=Math.max(maxy,t[1])});
+    tips.forEach(function(t){g.fillStyle='rgba(255,170,195,.16)';g.beginPath();g.arc(t[0],t[1],th*rnd2(.07,.11),0,TAU);g.fill()});
+    tips.forEach(function(t){
+      var cnt=22+((r()*16)|0),R=th*.075;
+      for(var k=0;k<cnt;k++){
+        var a=r()*TAU,d=Math.sqrt(r())*R,px=t[0]+Math.cos(a)*d,py=t[1]+Math.sin(a)*d*.85,rr=th*(.0075+r()*.011);
+        g.fillStyle=pal[(r()*pal.length)|0];g.globalAlpha=.78+r()*.2;
+        g.beginPath();g.arc(px,py,rr,0,TAU);g.fill();
+        if(r()<.3){g.globalAlpha=.9;g.fillStyle='#e0587f';g.beginPath();g.arc(px,py,rr*.22,0,TAU);g.fill()}
+      }
+    });
+    /* relleno para que la copa quede llena y redonda */
+    var ccx=(minx+maxx)/2,ccy=(miny+maxy)/2,crx=(maxx-minx)/2,cry=(maxy-miny)/2;
+    for(var f=0;f<(mobile?220:420);f++){
+      var fa=r()*TAU,fd=Math.sqrt(r()),fx=ccx+Math.cos(fa)*crx*fd*1.02,fy=ccy+Math.sin(fa)*cry*fd*1.05,near=false;
+      for(var ti=0;ti<tips.length;ti+=3){var ddx=tips[ti][0]-fx,ddy=tips[ti][1]-fy;if(ddx*ddx+ddy*ddy<th*th*.011){near=true;break}}
+      if(!near)continue;
+      var frr=th*(.009+r()*.012);g.fillStyle=pal[(r()*pal.length)|0];g.globalAlpha=.8+r()*.18;g.beginPath();g.arc(fx,fy,frr,0,TAU);g.fill();
+    }
+    g.globalAlpha=1;
+    /* variantes de luz */
+    function tinted(col){
+      var c=document.createElement('canvas');c.width=sp.width;c.height=sp.height;var x=c.getContext('2d');
+      x.drawImage(sp,0,0);x.globalCompositeOperation='source-atop';x.fillStyle=col;x.fillRect(0,0,c.width,c.height);return c;
+    }
+    tree={day:sp,warm:tinted('rgba(255,130,60,.30)'),night:tinted('rgba(18,28,90,.62)'),w:tw,h:th,
+      bx:bx,by:by,cx:(minx+maxx)/2,cy:(miny+maxy)/2,rx:(maxx-minx)/2,ry:(maxy-miny)/2,miny:miny};
+    clouds=[];
+    for(var i2=0;i2<(mobile?4:7);i2++)clouds.push({x:Math.random()*W,y:H*rnd(.05,.36),s:rnd(.7,1.5),v:rnd(5,13),seed:i2+3});
+    petals=[];
+    var np=calm?(mobile?16:30):(mobile?30:62);
+    for(var p=0;p<np;p++)petals.push(newPetal(true));
+    flies=[];for(var f=0;f<(mobile?12:24);f++)flies.push({x:Math.random()*W,y:H*rnd(.72,.95),ph:rnd(0,TAU),sp:rnd(.3,.9),r:rnd(1.2,2.4)});
+  }
+  function treePos(){
+    var s=tree.h,x=W*(mobile?.66:.76)-tree.bx,y=H*.90-tree.by+tree.h*.0;
+    return {x:x,y:H*.92-tree.h};
+  }
+  function newPetal(init){
+    var tp=treePos();
+    var fromTree=Math.random()<.65;
+    var x,y;
+    if(fromTree){x=tp.x+tree.cx+rnd(-1,1)*tree.rx;y=tp.y+tree.cy+rnd(-.5,.8)*tree.ry}
+    else{x=Math.random()*W*1.1-W*.05;y=-20}
+    if(init){y=Math.random()*H*.85}
+    return {x:x,y:y,s:rnd(4,9.5)*(mobile?.85:1),rot:rnd(0,TAU),vr:rnd(-1.4,1.4),vy:rnd(16,38),sw:rnd(14,48),sf:rnd(.5,1.4),ph:rnd(0,TAU),ground:H*rnd(.86,.985),rest:0,col:Math.random()<.5?[255,196,214]:(Math.random()<.5?[255,220,232]:[255,170,195])};
+  }
+  function drawPetal(c,p,a){
+    c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.scale(1,.62+.38*Math.abs(Math.sin(p.rot*.5+p.ph)));
+    c.fillStyle=rgba(p.col,a);
+    c.beginPath();c.moveTo(0,-p.s);c.bezierCurveTo(p.s*.9,-p.s*.7,p.s*.8,p.s*.6,0,p.s);c.bezierCurveTo(-p.s*.8,p.s*.6,-p.s*.9,-p.s*.7,0,-p.s);c.fill();
+    c.restore();
+  }
+  function drawCloud(c,cl,col,a){
+    var r=seeded(cl.seed);
+    for(var i=0;i<6;i++){
+      var ox=(i-2.5)*30*cl.s+(r()-.5)*14,oy=(r()-.5)*(i%2?16:8)*cl.s-(i===2||i===3?9*cl.s:0),rr=(26+r()*22)*cl.s;
+      var g=c.createRadialGradient(cl.x+ox,cl.y+oy,0,cl.x+ox,cl.y+oy,rr);
+      g.addColorStop(0,rgba(col,a));g.addColorStop(.6,rgba(col,a*.75));g.addColorStop(1,rgba(col,0));
+      c.fillStyle=g;c.beginPath();c.arc(cl.x+ox,cl.y+oy,rr,0,TAU);c.fill();
+    }
+  }
+  function frameCherry(dt){
+    var h=hourNow(),sk=skyAt(h),nk=nightK(h),wk=warmK(h),day=1-nk;
+    var hor=H*.80;
+    /* cielo */
+    var g=ctx.createLinearGradient(0,0,0,hor+H*.05);
+    g.addColorStop(0,rgba(sk[0],1));g.addColorStop(1,rgba(sk[1],1));
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    /* estrellas */
+    if(nk>.02){
+      for(var i=0;i<stars.length;i++){
+        var s=stars[i];if(s.y>hor*.95)continue;
+        var tw=.5+.5*Math.sin(T*s.sp+s.ph);
+        ctx.fillStyle=rgba(s.col,clamp(tw,0,1)*nk*(s.y>hor*.6?.5:1));ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,TAU);ctx.fill();
+        if(s.big&&nk>.4){glow(ctx,s.x,s.y,s.r*6,s.col,.25*nk*tw)}
+      }
+    }
+    /* sol */
+    if(h>5.6&&h<18.6){
+      var p=(h-5.7)/12.8,sx=W*(.08+.84*p),sy=hor+H*.02-Math.sin(Math.PI*p)*H*.62;
+      var alt=Math.sin(Math.PI*p),sc=mix(hx('#ff7a3c'),hx('#fff6c8'),smooth(0,.55,alt));
+      glow(ctx,sx,sy,Math.max(W,H)*.32,sc,.30+.15*alt);
+      glow(ctx,sx,sy,Math.max(W,H)*.12,[255,240,200],.55);
+      ctx.fillStyle=rgba(mix(sc,[255,255,245],.5),1);ctx.beginPath();ctx.arc(sx,sy,Math.min(W,H)*.042,0,TAU);ctx.fill();
+    }
+    /* luna llena */
+    if(h>=17.9||h<5.9){
+      var hh=h<6?h+24:h,pm=(hh-18)/11.9,mx=W*(.08+.84*pm),my=hor+H*.02-Math.sin(Math.PI*pm)*H*.60;
+      var fadeM=h>=17.9&&h<19.5?smooth(17.9,19.5,h):(h<5.9&&h>4.8?1-smooth(4.8,5.9,h):1);
+      var R=clamp(Math.min(W,H)*.06,28,64);
+      ctx.globalAlpha=fadeM;
+      glow(ctx,mx,my,R*5,[170,190,255],.30);glow(ctx,mx,my,R*2.3,[255,248,225],.35);
+      var mg=ctx.createRadialGradient(mx-R*.3,my-R*.3,R*.1,mx,my,R);mg.addColorStop(0,'#fffdf0');mg.addColorStop(.7,'#f3efd6');mg.addColorStop(1,'#d5d0b0');
+      ctx.fillStyle=mg;ctx.beginPath();ctx.arc(mx,my,R,0,TAU);ctx.fill();
+      var cr=seeded(5);ctx.save();ctx.beginPath();ctx.arc(mx,my,R,0,TAU);ctx.clip();
+      for(var j=0;j<10;j++){var a2=cr()*TAU,d=cr()*R*.8,rr=R*(.07+cr()*.14);ctx.fillStyle='rgba(120,115,95,'+(.08+cr()*.1).toFixed(2)+')';ctx.beginPath();ctx.arc(mx+Math.cos(a2)*d,my+Math.sin(a2)*d,rr,0,TAU);ctx.fill()}
+      ctx.restore();ctx.globalAlpha=1;
+    }
+    /* estrellas fugaces (solo de noche) */
+    stepShoots(dt,nk>.6&&!reduce,1.6);
+    if(nk>.3)shoots.forEach(function(s){drawShoot(ctx,s)});
+    /* nubes */
+    var cc=mix(mix([255,255,255],[255,170,130],wk),[70,80,140],nk);
+    clouds.forEach(function(cl){cl.x+=cl.v*dt;if(cl.x>W+220)cl.x=-220;drawCloud(ctx,cl,cc,.55*(1-.45*nk))});
+    /* colinas */
+    var farC=mix(mix(hx('#8fbfb0'),hx('#a3b8c9'),.0),hx('#1c3050'),nk),nearC=mix(hx('#6fb08a'),hx('#14304a'),nk);
+    farC=mix(farC,[210,120,120],wk*.22);nearC=mix(nearC,[190,110,90],wk*.18);
+    ridge(ctx,hor-H*.04,28*H/800,41,.0034);ctx.fillStyle=rgba(farC,1);ctx.fill();
+    ridge(ctx,hor+H*.005,22*H/800,52,.0052);ctx.fillStyle=rgba(nearC,1);ctx.fill();
+    /* bruma */
+    var mg=ctx.createLinearGradient(0,hor-H*.08,0,hor+H*.04);mg.addColorStop(0,'rgba(255,255,255,0)');mg.addColorStop(.7,rgba(mix([255,255,255],[150,150,220],nk),.20+.12*wk));mg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=mg;ctx.fillRect(0,hor-H*.08,W,H*.12);
+    /* pradera */
+    var gy=H*.86,gt=mix(hx('#7fd08a'),hx('#1d4a45'),nk),gb=mix(hx('#3e9a5c'),hx('#0d2230'),nk);
+    gt=mix(gt,[200,150,90],wk*.18);
+    var gg=ctx.createLinearGradient(0,gy-H*.04,0,H);gg.addColorStop(0,rgba(gt,1));gg.addColorStop(1,rgba(gb,1));
+    ridge(ctx,gy,10*H/800,63,.006);ctx.fillStyle=gg;ctx.fill();
+    /* alfombra de petalos bajo el arbol */
+    var tp=treePos();
+    ctx.save();ctx.translate(tp.x+tree.bx,H*.935);ctx.scale(1,.16);
+    var pg=ctx.createRadialGradient(0,0,0,0,0,tree.rx*1.25);pg.addColorStop(0,'rgba(255,190,210,'+(.55*(1-.4*nk)).toFixed(2)+')');pg.addColorStop(1,'rgba(255,190,210,0)');
+    ctx.fillStyle=pg;ctx.beginPath();ctx.arc(0,0,tree.rx*1.25,0,TAU);ctx.fill();ctx.restore();
+    /* flores pequeñas */
+    var fr=seeded(12);
+    for(var fi=0;fi<(mobile?26:60);fi++){
+      var fx=fr()*W,fy=H*(.89+fr()*.1);ctx.fillStyle=rgba(fr()<.5?[255,255,255]:[255,225,120],.75*(1-.55*nk));ctx.beginPath();ctx.arc(fx,fy,1.4+fr()*1.3,0,TAU);ctx.fill();
+    }
+    /* sombra y arbol */
+    var sway=Math.sin(T*.55)*.0055,sw2=Math.sin(T*.9+1)*.0015;
+    ctx.save();ctx.translate(tp.x+tree.bx,tp.y+tree.by);
+    ctx.save();ctx.globalAlpha=.22*day;ctx.fillStyle='#10301c';ctx.beginPath();ctx.ellipse(0,2,tree.rx*.9,tree.h*.03,0,0,TAU);ctx.fill();ctx.restore();
+    ctx.rotate(sway+sw2);ctx.translate(-tree.bx,-tree.by);
+    var dayA=day*(1-wk*.85),warmA=Math.min(1,wk*1.2)*day+wk*.35*nk,nightA=nk;
+    if(nk<1)ctx.drawImage(tree.day,0,0);
+    if(wk>.02){ctx.globalAlpha=clamp(wk*1.1,0,1)*(1-nk);ctx.drawImage(tree.warm,0,0);ctx.globalAlpha=1}
+    if(nk>.01){ctx.globalAlpha=nk;ctx.drawImage(tree.night,0,0);ctx.globalAlpha=1}
+    ctx.restore();
+    /* aves (de dia) */
+    stepBirds(dt,day>.3&&!reduce,.06,.42);
+    var bc=mix([30,34,58],[60,40,60],wk);
+    birds.forEach(function(b){drawBird(ctx,b,rgba(bc,.78*day+.0))});
+    /* petalos */
+    for(var i2=petals.length-1;i2>=0;i2--){
+      var pt=petals[i2];
+      if(pt.rest>0){pt.rest-=dt;if(pt.rest<=0){petals[i2]=newPetal(false);continue}drawPetal(ctx,pt,clamp(pt.rest/2,0,1)*.75*(1-.5*nk));continue}
+      pt.ph+=dt*pt.sf;pt.y+=pt.vy*dt;pt.x+=Math.sin(pt.ph)*pt.sw*dt+8*dt;pt.rot+=pt.vr*dt;
+      if(pt.y>=pt.ground){pt.y=pt.ground;pt.rest=rnd(2,5);}
+      drawPetal(ctx,pt,.88*(1-.42*nk));
+    }
+    /* luciernagas */
+    var fa=clamp(nk+wk*.35*(h>12?1:0),0,1);
+    if(fa>.05)flies.forEach(function(f){
+      f.ph+=dt*f.sp;var x=f.x+Math.sin(f.ph*1.3)*26,y=f.y+Math.cos(f.ph)*14;
+      var a=(.35+.65*Math.max(0,Math.sin(f.ph*2.1)))*fa;
+      glow(ctx,x,y,f.r*6,[255,230,130],.6*a);ctx.fillStyle='rgba(255,248,205,'+a.toFixed(2)+')';ctx.beginPath();ctx.arc(x,y,f.r*.6,0,TAU);ctx.fill();
+    });
+    /* velo suave para que el texto se lea */
+    var vg=ctx.createLinearGradient(0,0,0,H);vg.addColorStop(0,'rgba(0,0,0,.0)');vg.addColorStop(1,'rgba(0,10,30,'+(.10+.10*nk).toFixed(2)+')');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  }
+
+  /* ---------- control ---------- */
+  function build(){
+    if(mode==='night'){buildNight();initNight()}
+    else{
+      var n=Math.round(W*H/5200);n=clamp(n,100,320);stars=[];
+      for(var i=0;i<n;i++)stars.push({x:Math.random()*W,y:Math.random()*H*.8,r:rnd(.4,1.3),ph:rnd(0,TAU),sp:rnd(.6,2.4),col:Math.random()<.7?[255,255,255]:[200,220,255],big:Math.random()<.06});
+      buildTree();
+    }
+  }
+  function frame(ts,once){
+    if(!once){
+      if(!running)return;
+      rafId=requestAnimationFrame(frame);
+      if(ts-last<32)return;
+    }
+    var dt=once?0:Math.min(.1,(ts-last)/1000);last=ts;T+=dt;
+    if(mode==='night')frameNight(dt);else frameCherry(dt);
+  }
+  function start(){
+    resize();
+    window.addEventListener('resize',function(){clearTimeout(start._t);start._t=setTimeout(resize,150)});
+    window.addEventListener('mousemove',function(e){mouse.tx=(e.clientX/W-.5)*2;mouse.ty=(e.clientY/H-.5)*2},{passive:true});
+    if(mode==='night')window.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('a,button'))return;spawnShoot(e.clientX,e.clientY,0)},{passive:true});
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden){running=false;cancelAnimationFrame(rafId)}else if(!reduce){running=true;last=performance.now();rafId=requestAnimationFrame(frame)}
+    });
+    if(reduce){frame(0,true);setInterval(function(){frame(0,true)},60000)}
+    else{rafId=requestAnimationFrame(frame)}
+  }
+  start();
+}
+window.NakanoScene=function(id,mode,opts){var cv=document.getElementById(id);if(cv)return new Scene(cv,mode,opts)};
+})();
+'''
+
+NG_FONDO_CSS = """<style>
+.conbg .panel{background:rgba(8,22,42,.66);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.conbg .top{background:rgba(8,22,42,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:10px 16px;border-radius:14px;border:1px solid rgba(204,226,255,.22)}
+.conbg .item,.conbg .stat{background:rgba(5,16,32,.62)}
+.conbg .ngbar{margin-bottom:10px}
+html[data-theme=light] .conbg .panel{background:rgba(255,255,255,.78)}
+html[data-theme=light] .conbg .top{background:rgba(255,255,255,.74);color:#172b43;border-color:#b7d3ee}
+html[data-theme=light] .conbg .item,html[data-theme=light] .conbg .stat{background:rgba(255,255,255,.7)}
+</style>"""
+
+def ng_page(title, body, fondo=False, calm=False):
     token = generate_csrf()
     barra = ng_topbar('plain')
-    shell = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="__TOKEN__"><title>__TITLE__</title>__BASE__<style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel,html[data-theme=light] .item,html[data-theme=light] .stat{background:#fff;color:#172b43;border-color:#b7d3ee}html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff;color:#172b43;border-color:#9cc7ea}html[data-theme=light] button{background:#4aa3df;color:#fff;border-color:#2a6f97}html[data-theme=light] a{color:#1c6aa5}html[data-theme=light] .muted{color:#53708a}html[data-theme=light] label{color:#233f5b}html[data-theme=light] .pill{border-color:#4aa3df}</style></head><body><main class="wrap">__BAR____BODY__</main><script>(()=>{const t=document.querySelector("meta[name='csrf-token']").content;document.querySelectorAll("form[method=post],form:not([method])").forEach(f=>{const i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i)});const oldFetch=window.fetch;window.fetch=(url,opts={})=>{opts.headers=Object.assign({},opts.headers||{}, {"X-CSRFToken":t});return oldFetch(url,opts)};})();</script></body></html>"""
-    return render_template_string(shell.replace("__TOKEN__", token).replace("__TITLE__", ng_safe(title)).replace("__BASE__", NG_BASE).replace("__BAR__", barra).replace("__BODY__", body))
+    shell = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="__TOKEN__"><title>__TITLE__</title>__BASE____FCSS__<style>html[data-theme=light] body{background:#edf5ff;color:#172b43}html[data-theme=light] .panel,html[data-theme=light] .item,html[data-theme=light] .stat{background:#fff;color:#172b43;border-color:#b7d3ee}html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff;color:#172b43;border-color:#9cc7ea}html[data-theme=light] button{background:#4aa3df;color:#fff;border-color:#2a6f97}html[data-theme=light] a{color:#1c6aa5}html[data-theme=light] .muted{color:#53708a}html[data-theme=light] label{color:#233f5b}html[data-theme=light] .pill{border-color:#4aa3df}</style></head><body class="__BCLASS__">__FONDO__<main class="wrap __BCLASS__">__BAR____BODY__</main><script>(()=>{const t=document.querySelector("meta[name='csrf-token']").content;document.querySelectorAll("form[method=post],form:not([method])").forEach(f=>{const i=document.createElement("input");i.type="hidden";i.name="csrf_token";i.value=t;f.appendChild(i)});const oldFetch=window.fetch;window.fetch=(url,opts={})=>{opts.headers=Object.assign({},opts.headers||{}, {"X-CSRFToken":t});return oldFetch(url,opts)};})();</script>__SCRIPT__</body></html>"""
+    html = render_template_string(shell.replace("__TOKEN__", token).replace("__TITLE__", ng_safe(title)).replace("__BASE__", NG_BASE)
+        .replace("__FCSS__", NG_FONDO_CSS if fondo else "").replace("__BCLASS__", "conbg" if fondo else "")
+        .replace("__FONDO__", ng_scene_fondo() if fondo else "").replace("__BAR__", barra).replace("__BODY__", body).replace("__SCRIPT__", "__SCENE_SLOT__"))
+    if fondo:
+        slot = "<script>" + NG_SCENE_JS + "\ntry{NakanoScene('acv','cherry',{calm:" + ("true" if calm else "false") + "})}catch(e){console.log('Fondo:',e)}</script>"
+    else:
+        slot = ""
+    return html.replace("__SCENE_SLOT__", slot)
 
 @app.route('/configuracion', methods=['GET','POST'])
 def ng_settings_page():
@@ -4642,14 +5157,70 @@ def ng_profile_page():
 
 NG_EXAM_COOLDOWN = {}
 
+NG_LANGS = {
+    'Inglés': 'en-US', 'Francés': 'fr-FR', 'Alemán': 'de-DE', 'Italiano': 'it-IT', 'Portugués': 'pt-BR',
+    'Japonés': 'ja-JP', 'Chino mandarín': 'zh-CN', 'Coreano': 'ko-KR', 'Ruso': 'ru-RU', 'Latín': '',
+}
+NG_LANG_KEYS = {
+    'Francés': 'é è ê ë à â ç î ï ô ù û œ « »', 'Alemán': 'ä ö ü ß Ä Ö Ü', 'Italiano': 'à è é ì ò ù',
+    'Portugués': 'á à â ã ç é ê í ó ô õ ú', 'Inglés': "' \" ? ! , .", 'Latín': 'ā ē ī ō ū æ',
+    'Ruso': 'а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ы э ю я',
+}
+NG_FOCOS = {
+    'mixto': 'una mezcla equilibrada de vocabulario, gramática, comprensión de lectura y traducción',
+    'vocabulario': 'vocabulario (significado de palabras y frases, sinónimos, uso en contexto)',
+    'gramatica': 'gramática (tiempos verbales, artículos, preposiciones, orden de las palabras)',
+    'lectura': 'comprensión de lectura (un texto corto en el idioma y una pregunta sobre él)',
+    'auditiva': 'comprensión auditiva (el alumno ESCUCHARÁ un texto corto que se lee en voz alta)',
+    'traduccion': 'traducción (de español al idioma y del idioma al español)',
+}
+
+def ng_init_extra():
+    with ng_db() as con:
+        con.executescript('''
+        CREATE TABLE IF NOT EXISTS ng_cards(id TEXT PRIMARY KEY, uid TEXT NOT NULL, lang TEXT NOT NULL, topic TEXT NOT NULL, level TEXT NOT NULL DEFAULT '', cards TEXT NOT NULL, created REAL NOT NULL);
+        ''')
+        for col in ("lang TEXT DEFAULT ''", "kind TEXT DEFAULT 'materia'"):
+            try: con.execute('ALTER TABLE ng_exams ADD COLUMN ' + col)
+            except sqlite3.OperationalError: pass
+ng_init_extra()
+
+def ng_ai_json(prompt, max_tokens=3500):
+    comp = cliente.chat.completions.create(
+        model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}],
+        temperature=0.5, max_tokens=max_tokens, reasoning_effort="low")
+    txt = comp.choices[0].message.content or ''
+    a, b = txt.find('{'), txt.rfind('}')
+    return json.loads(txt[a:b+1])
+
+def ng_research(q):
+    try:
+        res = DDGS().text(q, max_results=4)
+        return '\n'.join(f"- {r.get('title','')}: {r.get('body','')[:260]}" for r in res)
+    except Exception:
+        return ''
+
+def ng_clean_questions(data, nivel, n):
+    out = []
+    for p in data.get('preguntas', []):
+        o = [str(x).strip() for x in p.get('o', [])][:4]
+        try: c = int(p.get('c'))
+        except Exception: continue
+        if len(o) != 4 or not (0 <= c < 4) or not str(p.get('q', '')).strip() or len(set(o)) < 4:
+            continue
+        idx = list(range(4)); _rnd.shuffle(idx)
+        try: d = int(p.get('d', nivel) or nivel)
+        except Exception: d = nivel
+        out.append({'q': str(p['q']).strip()[:700], 'o': [o[i] for i in idx], 'c': idx.index(c),
+                    'e': str(p.get('e', '')).strip()[:450], 'd': max(1, min(5, d)),
+                    'a': str(p.get('a', '') or '').strip()[:500]})
+    if len(out) < max(3, n // 2):
+        raise ValueError('La IA no devolvió suficientes preguntas válidas.')
+    return out[:n]
+
 def ng_exam_ai(subject, topic, n, nivel):
     """La IA investiga y crea las preguntas UNA sola vez, al crear el examen."""
-    contexto = ''
-    try:
-        res = DDGS().text(f"{subject} {topic} explicación conceptos clave", max_results=4)
-        contexto = '\n'.join(f"- {r.get('title','')}: {r.get('body','')[:260]}" for r in res)
-    except Exception:
-        contexto = ''
+    contexto = ng_research(f"{subject} {topic} explicación conceptos clave")
     if nivel in (1, 3, 5):
         dificultad = f"Todas las preguntas deben tener dificultad {nivel} (1 muy fácil, 3 media, 5 muy difícil)."
     else:
@@ -4663,26 +5234,47 @@ Información de apoyo (puede estar vacía):
 Responde SOLO un JSON válido, sin texto extra, con este formato:
 {{"preguntas":[{{"q":"enunciado","o":["opción A","opción B","opción C","opción D"],"c":0,"e":"explicación corta de por qué es correcta","d":1}}]}}
 "c" es el índice (0 a 3) de la opción correcta."""
-    comp = cliente.chat.completions.create(
-        model="openai/gpt-oss-120b", messages=[{"role": "user", "content": prompt}],
-        temperature=0.5, max_tokens=3500, reasoning_effort="low")
-    txt = comp.choices[0].message.content or ''
-    a, b = txt.find('{'), txt.rfind('}')
-    data = json.loads(txt[a:b+1])
+    return ng_clean_questions(ng_ai_json(prompt), nivel, n)
+
+def ng_lang_ai(idioma, nivel, foco, tema, n):
+    foco_txt = NG_FOCOS.get(foco, NG_FOCOS['mixto'])
+    extra_audio = ''
+    if foco == 'auditiva':
+        extra_audio = ('En CADA pregunta incluye el campo "a" con el texto en ' + idioma + ' que se leerá en voz alta (1 a 3 frases). '
+                       'El enunciado "q" va en español, NO repite el texto y pregunta algo sobre lo que se escuchó.')
+    elif foco in ('mixto', 'vocabulario'):
+        extra_audio = 'Cuando la pregunta trate de una palabra o frase en ' + idioma + ', pon esa palabra o frase en el campo "a" para que se pueda escuchar su pronunciación; si no aplica, deja "a" vacío.'
+    else:
+        extra_audio = 'Si la pregunta usa un texto en ' + idioma + ', ponlo también en el campo "a"; si no, deja "a" vacío.'
+    contexto = ng_research(f"aprender {idioma} nivel {nivel} {tema}") if tema else ''
+    prompt = f"""Eres profesor de {idioma}. Crea un examen de {n} preguntas de opción múltiple para un estudiante hispanohablante de nivel {nivel} (escala MCER A1–C2).
+Enfoque: {foco_txt}.
+{('Tema o situación: ' + tema + '.') if tema else ''}
+Dificultad progresiva dentro del nivel {nivel}: empieza algo más fácil y termina más difícil.
+Las instrucciones y explicaciones van en español; el contenido que se evalúa va en {idioma} (si el idioma usa otro alfabeto, agrega la pronunciación entre paréntesis).
+Cada pregunta tiene 4 opciones, solo UNA correcta, las otras 3 plausibles. La explicación "e" dice por qué es correcta y da la regla o la traducción.
+{extra_audio}
+Información de apoyo (puede estar vacía):
+{contexto}
+Responde SOLO un JSON válido con este formato:
+{{"preguntas":[{{"q":"enunciado","a":"texto en {idioma} o vacío","o":["A","B","C","D"],"c":0,"e":"explicación","d":1}}]}}
+"c" es el índice (0 a 3) de la opción correcta."""
+    return ng_clean_questions(ng_ai_json(prompt), 2, n)
+
+def ng_cards_ai(idioma, nivel, tema, n=12):
+    prompt = f"""Eres profesor de {idioma}. Crea {n} tarjetas de vocabulario para un estudiante hispanohablante de nivel {nivel} (MCER){(' sobre el tema: ' + tema) if tema else ''}.
+Cada tarjeta: la palabra o frase en {idioma} ("p"), su traducción al español ("t"), una pronunciación aproximada para hispanohablantes ("pr", vacía si no hace falta), una frase de ejemplo corta en {idioma} ("ej") y su traducción ("ejt").
+Palabras útiles y distintas entre sí. Responde SOLO un JSON válido:
+{{"tarjetas":[{{"p":"...","t":"...","pr":"...","ej":"...","ejt":"..."}}]}}"""
+    data = ng_ai_json(prompt, 3000)
     out = []
-    for p in data.get('preguntas', []):
-        o = [str(x).strip() for x in p.get('o', [])][:4]
-        try: c = int(p.get('c'))
-        except Exception: continue
-        if len(o) != 4 or not (0 <= c < 4) or not str(p.get('q', '')).strip() or len(set(o)) < 4:
-            continue
-        idx = list(range(4)); _rnd.shuffle(idx)
-        try: d = int(p.get('d', nivel) or nivel)
-        except Exception: d = nivel
-        out.append({'q': str(p['q']).strip()[:600], 'o': [o[i] for i in idx], 'c': idx.index(c),
-                    'e': str(p.get('e', '')).strip()[:400], 'd': max(1, min(5, d))})
-    if len(out) < max(3, n // 2):
-        raise ValueError('La IA no devolvió suficientes preguntas válidas.')
+    for c in data.get('tarjetas', []):
+        p, t = str(c.get('p', '')).strip(), str(c.get('t', '')).strip()
+        if p and t:
+            out.append({'p': p[:80], 't': t[:120], 'pr': str(c.get('pr', '') or '').strip()[:80],
+                        'ej': str(c.get('ej', '') or '').strip()[:220], 'ejt': str(c.get('ejt', '') or '').strip()[:220]})
+    if len(out) < 5:
+        raise ValueError('La IA no devolvió suficientes tarjetas.')
     return out[:n]
 
 NG_KEYS = {
@@ -4700,84 +5292,239 @@ NG_KEYS = {
  'Griego': [(c,'letra griega',c) for c in 'αβγδεζηθλμνξπρσφψω'],
 }
 
+def ng_lang_keys(idioma):
+    chars = NG_LANG_KEYS.get(idioma, '')
+    if not chars: return None
+    return {'Caracteres': [[c, 'carácter', c] for c in chars.split()]}
+
+def ng_scene_fondo():
+    return '<canvas id="acv" aria-hidden="true" style="position:fixed;inset:0;z-index:-1"></canvas>'
+
 @app.route('/nakano-academy')
 def ng_academy():
     if 'user' not in session: return redirect(url_for('login'))
     uid = ng_uid()
     with ng_db() as con:
-        ex = con.execute("SELECT * FROM ng_exams WHERE uid=? ORDER BY created DESC LIMIT 40", (uid,)).fetchall()
+        ex = con.execute("SELECT * FROM ng_exams WHERE uid=? ORDER BY created DESC LIMIT 60", (uid,)).fetchall()
         mat = con.execute("SELECT subject, COUNT(*) n, SUM(score) s, SUM(total) t FROM ng_exams WHERE uid=? AND state='done' GROUP BY lower(subject) ORDER BY MAX(finished) DESC LIMIT 8", (uid,)).fetchall()
+        cards = con.execute("SELECT id,lang,topic,level,created FROM ng_cards WHERE uid=? ORDER BY created DESC LIMIT 15", (uid,)).fetchall()
     hechos = [e for e in ex if e['state'] == 'done']
     tot_s = sum(e['score'] for e in hechos); tot_t = sum(e['total'] for e in hechos)
     pct = round(100 * tot_s / tot_t) if tot_t else 0
     mejor = max([round(100 * e['score'] / e['total']) for e in hechos if e['total']] or [0])
     stats = f"<div class='stats'><div class='stat'><b>{len(hechos)}</b>exámenes terminados</div><div class='stat'><b>{pct}%</b>promedio de aciertos</div><div class='stat'><b>{mejor}%</b>mejor nota</div></div>"
     if mat:
-        stats += "<h3 style='margin-top:16px'>Por curso</h3>" + ''.join(
+        stats += "<h3 style='margin-top:16px'>Por curso o idioma</h3>" + ''.join(
             f"<p style='margin:8px 0 2px'>{ng_safe(m['subject'])} · {m['n']} examen(es) · {round(100*m['s']/m['t']) if m['t'] else 0}%</p><div class='bar'><i style='width:{round(100*m['s']/m['t']) if m['t'] else 0}%'></i></div>" for m in mat)
+    abiertos = [e for e in ex if e['state'] != 'done']
+    pend = ''
+    if abiertos:
+        pend = "<section class='panel'><h2>▶️ Continúa donde te quedaste</h2>" + ''.join(
+            f"<article class='item'><h3>{'🌍' if e['kind']=='idioma' else '📚'} {ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h3><a class='pill' href='/academy/examen/{e['id']}'>Continuar</a> "
+            f"<form method='post' action='/academy/examen/{e['id']}/borrar' style='display:inline'><button type='submit' class='ghost'>🗑️</button></form></article>" for e in abiertos[:3]) + "</section>"
     filas = ''
-    for e in ex:
+    for e in hechos:
         fecha = time.strftime('%d/%m %H:%M', time.localtime(e['created']))
-        if e['state'] == 'done':
-            p = round(100 * e['score'] / e['total']) if e['total'] else 0
-            est = f"{e['score']}/{e['total']} correctas ({p}%)"
-            enlace = (f"<a class='pill' href='/academy/examen/{e['id']}/resultado'>Ver resultado</a> "
-                      f"<form method='post' action='/academy/examen/{e['id']}/repasar' style='display:inline'><button type='submit'>🔁 Repasar mis errores</button></form>")
-        else:
-            est = 'Sin terminar'
-            enlace = f"<a class='pill' href='/academy/examen/{e['id']}'>Continuar</a>"
-        filas += f"<article class='item'><h3>{ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h3><p class='muted'>{fecha} · {est}</p>{enlace}</article>"
-    filas = filas or "<p class='muted'>Todavía no has hecho exámenes.</p>"
+        p = round(100 * e['score'] / e['total']) if e['total'] else 0
+        tipo = 'idioma' if e['kind'] == 'idioma' else 'materia'
+        filas += (f"<article class='item' data-k='{tipo}'><h3>{'🌍' if tipo=='idioma' else '📚'} {ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h3>"
+                  f"<p class='muted'>{fecha} · {e['score']}/{e['total']} correctas ({p}%)</p>"
+                  f"<a class='pill' href='/academy/examen/{e['id']}/resultado'>Ver resultado</a> "
+                  f"<form method='post' action='/academy/examen/{e['id']}/repasar' style='display:inline'><button type='submit'>🔁 Repasar mis errores</button></form> "
+                  f"<form method='post' action='/academy/examen/{e['id']}/borrar' style='display:inline' onsubmit=\"return confirm('¿Borrar este examen del historial?')\"><button type='submit' class='ghost'>🗑️</button></form></article>")
+    filas = filas or "<p class='muted'>Todavía no has terminado exámenes.</p>"
+    tarj = ''.join(
+        f"<article class='item'><h3>🃏 {ng_safe(c['lang'])} · {ng_safe(c['topic'] or 'Vocabulario')} <span class='muted'>({ng_safe(c['level'])})</span></h3>"
+        f"<a class='pill' href='/academy/tarjetas/{c['id']}'>Estudiar</a> "
+        f"<form method='post' action='/academy/tarjetas/{c['id']}/borrar' style='display:inline'><button type='submit' class='ghost'>🗑️</button></form></article>" for c in cards)
+    tarj = f"<section class='panel'><h2>🃏 Tus tarjetas de vocabulario</h2>{tarj}</section>" if tarj else ''
+    idiomas = ''.join(f"<option>{ng_safe(k)}</option>" for k in NG_LANGS)
+    niveles = ''.join(f"<option value='{v}'>{t}</option>" for v, t in (('A1', 'A1 · Principiante'), ('A2', 'A2 · Básico'), ('B1', 'B1 · Intermedio'), ('B2', 'B2 · Intermedio alto'), ('C1', 'C1 · Avanzado')))
+    css_tabs = '''<style>.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tabs button.on{background:#2a7a4b;color:#fff;border-color:#8fe0ae}button.ghost{background:transparent;padding:6px 10px}button.alt{background:#5b3f8a;border-color:#b79be0;color:#fff}</style>'''
     html = f'''<header class="top"><a href="/selector">← Selector</a><h2>NAKANO ACADEMY</h2><span></span></header>
-<section class="panel"><h2>Refuerza tus conocimientos</h2><p class="muted">Elige un curso y un tema. La IA investiga y crea un examen de opción múltiple (A–D). Al terminar ves tu nota, las respuestas correctas y la explicación de cada una.</p>
-<form method="post" action="/academy/examen/crear" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='La IA está investigando y creando tus preguntas…'">
+{pend}
+<section class="panel"><h2>Refuerza tus conocimientos</h2>
+<div class="tabs"><button type="button" id="tabM" class="on">📚 Materias</button><button type="button" id="tabI">🌍 Idiomas</button></div>
+<form method="post" action="/academy/examen/crear" id="fM" onsubmit="ngGo(this)">
+<input type="hidden" name="tipo" value="materia">
+<p class="muted">Elige un curso y un tema. La IA investiga y crea un examen de opción múltiple (A–D). Al terminar ves tu nota, la respuesta correcta y la explicación de cada pregunta.</p>
 <div class="row"><label>Curso o materia<input name="subject" required maxlength="70" placeholder="Ej: Matemática"></label>
 <label>Tema específico<input name="topic" required maxlength="100" placeholder="Ej: Ecuaciones de segundo grado"></label></div>
 <div class="row"><label>Preguntas<input type="number" name="n" min="5" max="20" value="10"></label>
 <label>Dificultad<select name="nivel"><option value="auto">Progresiva (sube sola)</option><option value="1">Fácil</option><option value="3">Media</option><option value="5">Difícil</option></select></label>
 <label>Segundos por pregunta<input type="number" name="secs" min="15" max="600" value="60"></label></div>
 <label><input type="checkbox" name="sintiempo" value="1">Sin límite de tiempo (practicar con calma)</label>
-<button type="submit">Crear examen</button></form></section>
+<button type="submit">Crear examen</button></form>
+<form method="post" action="/academy/examen/crear" id="fI" onsubmit="ngGo(this)" style="display:none">
+<input type="hidden" name="tipo" value="idioma">
+<p class="muted">Practica un idioma con exámenes A–D. Puedes <b>escuchar</b> la pronunciación con el botón 🔊 (usa la voz de tu dispositivo).</p>
+<div class="row"><label>Idioma<select name="idioma">{idiomas}</select></label>
+<label>Tu nivel<select name="nivel_i">{niveles}</select></label>
+<label>Enfoque<select name="foco"><option value="mixto">Mixto</option><option value="vocabulario">Vocabulario</option><option value="gramatica">Gramática</option><option value="lectura">Comprensión de lectura</option><option value="auditiva">Comprensión auditiva 🔊</option><option value="traduccion">Traducción</option></select></label></div>
+<label>Tema o situación (opcional)<input name="topic" maxlength="100" placeholder="Ej: viajes, restaurante, trabajo, presentarse"></label>
+<div class="row"><label>Preguntas<input type="number" name="n" min="5" max="20" value="10"></label>
+<label>Segundos por pregunta<input type="number" name="secs" min="15" max="600" value="60"></label></div>
+<label><input type="checkbox" name="sintiempo" value="1">Sin límite de tiempo</label>
+<div class="row"><button type="submit">Crear examen de idioma</button>
+<button type="submit" formaction="/academy/tarjetas/crear" class="alt">🃏 Crear tarjetas de vocabulario</button></div></form>
+</section>
 <section class="panel"><h2>Tu avance</h2>{stats}</section>
-<section class="panel"><h2>Historial</h2>{filas}</section>'''
-    return ng_page('Nakano Academy', html)
+{tarj}
+<section class="panel"><h2>Historial</h2>
+<div class="tabs"><button type="button" class="on" data-f="all">Todo</button><button type="button" data-f="materia">📚 Materias</button><button type="button" data-f="idioma">🌍 Idiomas</button></div>
+<div id="hist">{filas}</div></section>
+{css_tabs}
+<script>
+function ngGo(f){{setTimeout(function(){{f.querySelectorAll('button[type=submit]').forEach(function(b){{b.disabled=true}});var b=f.querySelector('button[type=submit]');b.textContent='La IA está investigando y preparando todo…'}},30)}}
+(function(){{
+var M=document.getElementById('fM'),I=document.getElementById('fI'),tm=document.getElementById('tabM'),ti=document.getElementById('tabI');
+tm.onclick=function(){{M.style.display='';I.style.display='none';tm.classList.add('on');ti.classList.remove('on')}};
+ti.onclick=function(){{I.style.display='';M.style.display='none';ti.classList.add('on');tm.classList.remove('on')}};
+document.querySelectorAll('[data-f]').forEach(function(b){{b.onclick=function(){{document.querySelectorAll('[data-f]').forEach(function(x){{x.classList.remove('on')}});b.classList.add('on');var f=b.dataset.f;document.querySelectorAll('#hist .item').forEach(function(it){{it.style.display=(f==='all'||it.dataset.k===f)?'':'none'}})}}}});
+}})();
+</script>'''
+    return ng_page('Nakano Academy', html, fondo=True)
 
-def ng_exam_new(uid, subject, topic, secs, qs):
+def ng_exam_new(uid, subject, topic, secs, qs, lang='', kind='materia'):
     eid = uuid4().hex[:12]
     with ng_db() as con:
-        con.execute("INSERT INTO ng_exams(id,uid,subject,topic,days,secs,qs,total,created) VALUES(?,?,?,?,?,?,?,?,?)",
-                    (eid, uid, subject, topic, 1, secs, json.dumps(qs, ensure_ascii=False), len(qs), time.time()))
+        con.execute("INSERT INTO ng_exams(id,uid,subject,topic,days,secs,qs,total,created,lang,kind) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (eid, uid, subject, topic, 1, secs, json.dumps(qs, ensure_ascii=False), len(qs), time.time(), lang, kind))
     return eid
+
+def ng_espera(uid):
+    if time.time() - NG_EXAM_COOLDOWN.get(uid, 0) < 20:
+        return ng_page('Espera', "<section class='panel'><h2>Espera unos segundos</h2><p>Puedes crear otro en 20 segundos.</p><a href='/nakano-academy'>← Volver</a></section>", fondo=True), 429
+    return None
+
+def ng_form_num(k, d, lo, hi):
+    try: return max(lo, min(hi, int(request.form.get(k, d))))
+    except Exception: return d
+
+ERR_IA = "<section class='panel'><h2>No pude crearlo</h2><p>La IA no respondió bien. Intenta de nuevo en un momento.</p><a href='/nakano-academy'>← Volver</a></section>"
 
 @app.route('/academy/examen/crear', methods=['POST'])
 def ng_exam_create():
     if 'user' not in session: return redirect(url_for('login'))
     uid = ng_uid()
-    if time.time() - NG_EXAM_COOLDOWN.get(uid, 0) < 20:
-        return ng_page('Espera', "<section class='panel'><h2>Espera unos segundos</h2><p>Puedes crear otro examen en 20 segundos.</p><a href='/nakano-academy'>← Volver</a></section>"), 429
-    subject = request.form.get('subject', '').strip()[:70]
-    topic = request.form.get('topic', '').strip()[:100]
-    if not subject or not topic: return redirect('/nakano-academy')
-    def _num(k, d, lo, hi):
-        try: return max(lo, min(hi, int(request.form.get(k, d))))
-        except Exception: return d
-    n, secs = _num('n', 10, 5, 20), _num('secs', 60, 15, 600)
+    w = ng_espera(uid)
+    if w: return w
+    n, secs = ng_form_num('n', 10, 5, 20), ng_form_num('secs', 60, 15, 600)
     if request.form.get('sintiempo'): secs = 0
-    with ng_db() as con:
-        hechos = con.execute("SELECT COUNT(*) n FROM ng_exams WHERE uid=? AND state='done' AND lower(subject)=lower(?)", (uid, subject)).fetchone()['n']
-    sel = request.form.get('nivel', 'auto')
-    nivel = int(sel) if sel in ('1', '3', '5') else max(1, min(3, 1 + hechos // 2))
-    NG_EXAM_COOLDOWN[uid] = time.time()
+    tipo = request.form.get('tipo', 'materia')
     try:
+        if tipo == 'idioma':
+            idioma = request.form.get('idioma', '')
+            if idioma not in NG_LANGS: return redirect('/nakano-academy')
+            nivel = request.form.get('nivel_i', 'A1')
+            if nivel not in ('A1', 'A2', 'B1', 'B2', 'C1'): nivel = 'A1'
+            foco = request.form.get('foco', 'mixto')
+            if foco not in NG_FOCOS: foco = 'mixto'
+            tema = request.form.get('topic', '').strip()[:100]
+            NG_EXAM_COOLDOWN[uid] = time.time()
+            qs = ng_lang_ai(idioma, nivel, foco, tema, n)
+            etiqueta = {'mixto': 'Mixto', 'vocabulario': 'Vocabulario', 'gramatica': 'Gramática', 'lectura': 'Lectura', 'auditiva': 'Auditiva', 'traduccion': 'Traducción'}[foco]
+            eid = ng_exam_new(uid, idioma, f"{nivel} · {etiqueta}" + (f" · {tema}" if tema else ''), secs, qs, NG_LANGS[idioma], 'idioma')
+            return redirect('/academy/examen/' + eid)
+        subject = request.form.get('subject', '').strip()[:70]
+        topic = request.form.get('topic', '').strip()[:100]
+        if not subject or not topic: return redirect('/nakano-academy')
+        with ng_db() as con:
+            hechos = con.execute("SELECT COUNT(*) n FROM ng_exams WHERE uid=? AND state='done' AND lower(subject)=lower(?)", (uid, subject)).fetchone()['n']
+        sel = request.form.get('nivel', 'auto')
+        nivel = int(sel) if sel in ('1', '3', '5') else max(1, min(3, 1 + hechos // 2))
+        NG_EXAM_COOLDOWN[uid] = time.time()
         qs = ng_exam_ai(subject, topic, n, nivel)
+        return redirect('/academy/examen/' + ng_exam_new(uid, subject, topic, secs, qs))
     except Exception as e:
         print('Error generando examen:', repr(e), flush=True)
-        return ng_page('Error', "<section class='panel'><h2>No pude crear el examen</h2><p>La IA no respondió bien. Intenta de nuevo en un momento.</p><a href='/nakano-academy'>← Volver</a></section>"), 502
-    return redirect('/academy/examen/' + ng_exam_new(uid, subject, topic, secs, qs))
+        return ng_page('Error', ERR_IA, fondo=True), 502
+
+@app.route('/academy/tarjetas/crear', methods=['POST'])
+def ng_cards_create():
+    if 'user' not in session: return redirect(url_for('login'))
+    uid = ng_uid()
+    w = ng_espera(uid)
+    if w: return w
+    idioma = request.form.get('idioma', '')
+    if idioma not in NG_LANGS: return redirect('/nakano-academy')
+    nivel = request.form.get('nivel_i', 'A1')
+    if nivel not in ('A1', 'A2', 'B1', 'B2', 'C1'): nivel = 'A1'
+    tema = request.form.get('topic', '').strip()[:100]
+    NG_EXAM_COOLDOWN[uid] = time.time()
+    try:
+        cards = ng_cards_ai(idioma, nivel, tema)
+    except Exception as e:
+        print('Error generando tarjetas:', repr(e), flush=True)
+        return ng_page('Error', ERR_IA, fondo=True), 502
+    cid = uuid4().hex[:12]
+    with ng_db() as con:
+        con.execute("INSERT INTO ng_cards(id,uid,lang,topic,level,cards,created) VALUES(?,?,?,?,?,?,?)",
+                    (cid, uid, idioma, tema, nivel, json.dumps(cards, ensure_ascii=False), time.time()))
+    return redirect('/academy/tarjetas/' + cid)
+
+@app.route('/academy/tarjetas/<cid>')
+def ng_cards_page(cid):
+    if 'user' not in session: return redirect(url_for('login'))
+    with ng_db() as con:
+        c = con.execute("SELECT * FROM ng_cards WHERE id=? AND uid=?", (cid, ng_uid())).fetchone()
+    if not c: return 'No encontrado', 404
+    data = json.dumps(json.loads(c['cards']), ensure_ascii=False).replace('{{', '{ {').replace('{%', '{ %').replace('</', '<\\/')
+    body = '''<header class="top"><a href="/nakano-academy">← Academy</a><h2>__TIT__</h2><span class="pill" id="cProg">--</span></header>
+<section class="panel" style="text-align:center">
+<div id="card" class="flash" tabindex="0" role="button" aria-label="Voltear tarjeta"><div id="front"></div><div id="back" style="display:none"></div></div>
+<p class="muted" id="hint">Toca la tarjeta (o pulsa Espacio) para ver la traducción</p>
+<div class="row" style="justify-content:center"><button id="say">🔊 Escuchar</button><button id="slow">🐢 Lento</button></div>
+<div class="row" style="justify-content:center;margin-top:12px"><button id="no" style="background:#7a2a2a;color:#fff">❌ Aún no la sé</button><button id="si" style="background:#2a7a4b;color:#fff">✅ La sé</button></div>
+</section>
+<style>.flash{min-height:210px;display:grid;place-items:center;border:2px solid #6b93bf;border-radius:18px;padding:22px;margin:0 auto 12px;max-width:560px;cursor:pointer;background:#0a1c33;font-size:1.3rem;transition:transform .2s}.flash:hover{transform:translateY(-2px)}.flash h1{margin:0 0 8px;font-size:2.2rem}html[data-theme=light] .flash{background:#fff;color:#172b43;border-color:#9cc7ea}</style>
+<script>
+(function(){
+var C=__DATA__,LANG="__LANG__",KEY="ngc___CID__",deck=C.map(function(_,i){return i}),pos=0,flip=false,known=0,slow=false;
+var f=document.getElementById('front'),b=document.getElementById('back'),pr=document.getElementById('cProg');
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]})}
+function say(t){try{if(!t||!window.speechSynthesis)return;speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(LANG)u.lang=LANG;u.rate=slow?.6:.95;speechSynthesis.speak(u)}catch(e){}}
+function show(){
+  if(pos>=deck.length){
+    document.getElementById('card').innerHTML='<div><h1>🎉 ¡Terminaste!</h1><p>Supiste '+known+' de '+C.length+' tarjetas.</p></div>';
+    document.querySelector('.panel .row').style.display='none';document.querySelectorAll('.panel .row')[1].innerHTML='<button id="rep">🔁 Repetir las que no sabía</button><a class="pill" href="/nakano-academy">Volver</a>';
+    document.getElementById('hint').textContent='';
+    var r=document.getElementById('rep');if(r)r.onclick=function(){location.reload()};return}
+  var c=C[deck[pos]];flip=false;
+  f.style.display='';b.style.display='none';
+  f.innerHTML='<h1>'+esc(c.p)+'</h1>'+(c.pr?'<div class="muted">'+esc(c.pr)+'</div>':'');
+  b.innerHTML='<h1>'+esc(c.t)+'</h1>'+(c.ej?'<p>'+esc(c.ej)+'</p><p class="muted">'+esc(c.ejt)+'</p>':'');
+  pr.textContent=(pos+1)+' / '+deck.length;say(c.p);
+}
+function turn(){if(pos>=deck.length)return;flip=!flip;f.style.display=flip?'none':'';b.style.display=flip?'':'none';document.getElementById('hint').textContent=flip?'¿La sabías?':'Toca la tarjeta para ver la traducción'}
+document.getElementById('card').onclick=turn;
+document.addEventListener('keydown',function(e){if(e.code==='Space'){e.preventDefault();turn()}else if(e.key==='ArrowRight')mark(true);else if(e.key==='ArrowLeft')mark(false)});
+function mark(ok){if(pos>=deck.length)return;if(ok)known++;else deck.push(deck[pos]);pos++;show()}
+document.getElementById('si').onclick=function(){mark(true)};document.getElementById('no').onclick=function(){mark(false)};
+document.getElementById('say').onclick=function(){if(pos<deck.length){var c=C[deck[pos]];say(flip&&c.ej?c.ej:c.p)}};
+document.getElementById('slow').onclick=function(){slow=!slow;this.style.background=slow?'#2a7a4b':''};
+show();
+})();
+</script>'''
+    body = (body.replace('__TIT__', ng_safe('🃏 ' + c['lang'] + ' · ' + (c['topic'] or 'Vocabulario')))
+            .replace('__DATA__', data).replace('__LANG__', NG_LANGS.get(c['lang'], '')).replace('__CID__', cid))
+    return ng_page('Tarjetas', body, fondo=True)
+
+@app.route('/academy/tarjetas/<cid>/borrar', methods=['POST'])
+def ng_cards_delete(cid):
+    if 'user' not in session: return redirect(url_for('login'))
+    with ng_db() as con: con.execute("DELETE FROM ng_cards WHERE id=? AND uid=?", (cid, ng_uid()))
+    return redirect('/nakano-academy')
 
 def ng_exam_get(eid):
     with ng_db() as con:
         return con.execute("SELECT * FROM ng_exams WHERE id=? AND uid=?", (eid, ng_uid())).fetchone()
+
+@app.route('/academy/examen/<eid>/borrar', methods=['POST'])
+def ng_exam_delete(eid):
+    if 'user' not in session: return redirect(url_for('login'))
+    with ng_db() as con: con.execute("DELETE FROM ng_exams WHERE id=? AND uid=?", (eid, ng_uid()))
+    return redirect('/nakano-academy')
 
 @app.route('/academy/examen/<eid>/repasar', methods=['POST'])
 def ng_exam_review(eid):
@@ -4788,10 +5535,10 @@ def ng_exam_review(eid):
     for d in json.loads(e['detail'] or '[]'):
         if d.get('ok'): continue
         idx = list(range(4)); _rnd.shuffle(idx)
-        qs.append({'q': d['q'], 'o': [d['o'][i] for i in idx], 'c': idx.index(d['c']), 'e': d.get('e', ''), 'd': 1})
+        qs.append({'q': d['q'], 'o': [d['o'][i] for i in idx], 'c': idx.index(d['c']), 'e': d.get('e', ''), 'd': 1, 'a': d.get('a', '')})
     if not qs:
-        return ng_page('Repaso', "<section class='panel'><h2>¡Sin errores!</h2><p>Respondiste todo bien, no hay nada que repasar.</p><a href='/nakano-academy'>← Volver</a></section>")
-    return redirect('/academy/examen/' + ng_exam_new(ng_uid(), e['subject'], 'Repaso: ' + e['topic'], e['secs'], qs))
+        return ng_page('Repaso', "<section class='panel'><h2>¡Sin errores!</h2><p>Respondiste todo bien, no hay nada que repasar.</p><a href='/nakano-academy'>← Volver</a></section>", fondo=True)
+    return redirect('/academy/examen/' + ng_exam_new(ng_uid(), e['subject'], 'Repaso: ' + e['topic'], e['secs'], qs, e['lang'] or '', e['kind'] or 'materia'))
 
 @app.route('/api/academy/examen/<eid>')
 def ng_exam_api(eid):
@@ -4800,8 +5547,8 @@ def ng_exam_api(eid):
     if not e: return jsonify({'error': 'No encontrado'}), 404
     if e['state'] == 'done': return jsonify({'error': 'Examen ya terminado'}), 409
     qs = json.loads(e['qs'])
-    return jsonify({'subject': e['subject'], 'topic': e['topic'], 'secs': e['secs'],
-                    'preguntas': [{'q': q['q'], 'o': q['o'], 'd': q['d']} for q in qs]})
+    return jsonify({'subject': e['subject'], 'topic': e['topic'], 'secs': e['secs'], 'lang': e['lang'] or '', 'kind': e['kind'] or 'materia',
+                    'preguntas': [{'q': q['q'], 'o': q['o'], 'd': q['d'], 'a': q.get('a', '')} for q in qs]})
 
 @app.route('/api/academy/examen/<eid>/terminar', methods=['POST'])
 def ng_exam_finish(eid):
@@ -4822,7 +5569,7 @@ def ng_exam_finish(eid):
             ch = ch if isinstance(ch, int) and not isinstance(ch, bool) and 0 <= ch < 4 else None
             ok = (ch == q['c']); score += 1 if ok else 0
             pasos = [str(x)[:300] for x in r['pasos']][:12] if isinstance(r.get('pasos'), list) else []
-            det.append({'q': q['q'], 'o': q['o'], 'c': q['c'], 'e': q['e'], 'op': ch, 'ok': ok, 'pasos': pasos})
+            det.append({'q': q['q'], 'o': q['o'], 'c': q['c'], 'e': q['e'], 'a': q.get('a', ''), 'op': ch, 'ok': ok, 'pasos': pasos})
         con.execute("UPDATE ng_exams SET state='done',score=?,finished=?,detail=? WHERE id=?",
                     (score, time.time(), json.dumps(det, ensure_ascii=False), eid))
     return jsonify({'ok': True})
@@ -4838,17 +5585,20 @@ def ng_exam_result(eid):
     for i, d in enumerate(det, 1):
         tu = L[d['op']] + ') ' + ng_safe(d['o'][d['op']]) if d['op'] is not None else 'Sin responder'
         pasos = ''.join(f'<li>{ng_safe(p)}</li>' for p in d['pasos'] if p.strip())
-        filas += (f"<article class='item'><h3>{'✅' if d['ok'] else '❌'} {i}. {ng_safe(d['q'])}</h3>"
+        oir = f"<button type='button' class='say' data-t='{ng_safe(d['a'])}'>🔊</button>" if (e['lang'] and d.get('a')) else ''
+        texto = f"<p class='muted'>🗣️ {ng_safe(d['a'])} {oir}</p>" if d.get('a') else ''
+        filas += (f"<article class='item'><h3>{'✅' if d['ok'] else '❌'} {i}. {ng_safe(d['q'])}</h3>{texto}"
                   f"<p>Tu respuesta: {tu}</p>" + ('' if d['ok'] else f"<p>Correcta: <b>{L[d['c']]}) {ng_safe(d['o'][d['c']])}</b></p>") +
                   f"<p class='muted'>{ng_safe(d['e'])}</p>" + (f"<details><summary>Tus pasos</summary><ol>{pasos}</ol></details>" if pasos else '') + "</article>")
     p = round(100 * e['score'] / e['total']) if e['total'] else 0
     msg = '¡Excelente trabajo! 🌟' if p >= 85 else 'Muy bien, sigue así 💪' if p >= 60 else 'Vas avanzando. Repasa tus errores y vuelve a intentarlo 📘'
+    script = ("<script>(function(){var L=" + json.dumps(e['lang'] or '') + ";document.querySelectorAll('.say').forEach(function(b){b.onclick=function(){try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(b.dataset.t);if(L)u.lang=L;u.rate=.9;speechSynthesis.speak(u)}catch(e){}}})})();</script>")
     html = (f"<header class='top'><a href='/nakano-academy'>← Academy</a><h2>Resultado</h2><span></span></header>"
             f"<section class='panel' style='text-align:center'><h2>{ng_safe(e['subject'])} · {ng_safe(e['topic'])}</h2><h1 style='font-size:3rem;margin:6px 0'>{e['score']} / {e['total']}</h1><p>{p}% de aciertos · {msg}</p>"
             f"<p>✅ Correctas: {e['score']} · ❌ Incorrectas: {e['total'] - e['score']}</p>"
             f"<form method='post' action='/academy/examen/{eid}/repasar' style='display:inline'><button type='submit'>🔁 Repasar mis errores</button></form> <a class='pill' href='/nakano-academy'>Nuevo examen</a></section>"
-            f"<section class='panel'>{filas}</section>")
-    return ng_page('Resultado', html)
+            f"<section class='panel'>{filas}</section>" + script)
+    return ng_page('Resultado', html, fondo=True)
 
 @app.route('/academy/examen/<eid>')
 def ng_exam_page(eid):
@@ -4856,47 +5606,73 @@ def ng_exam_page(eid):
     e = ng_exam_get(eid)
     if not e: return 'Examen no encontrado', 404
     if e['state'] == 'done': return redirect('/academy/examen/' + eid + '/resultado')
-    teclas = json.dumps(NG_KEYS, ensure_ascii=False).replace('{{', '{ {').replace('{%', '{ %').replace('</', '<\\/')
-    body = '''<header class="top"><a href="/nakano-academy" onclick="return confirm('Si sales ahora el examen queda sin terminar. ¿Salir?')">← Salir</a><h2 id="xTit">Examen</h2><span class="pill" id="xTime">--</span></header>
-<div class="bar" style="margin-bottom:14px"><i id="xProg" style="width:0"></i></div>
+    es_idioma = (e['kind'] == 'idioma')
+    claves = ng_lang_keys(e['subject']) if es_idioma else NG_KEYS
+    teclas = json.dumps(claves or {}, ensure_ascii=False).replace('{{', '{ {').replace('{%', '{ %').replace('</', '<\\/')
+    body = '''<header class="top"><a href="/nakano-academy" onclick="return confirm('Tu avance se guarda. Puedes continuar luego desde Academy. ¿Salir?')">← Salir</a><h2 id="xTit">Examen</h2><span class="pill" id="xTime">--</span></header>
+<div class="bar" style="margin-bottom:10px"><i id="xProg" style="width:0"></i></div>
+<div id="dots" class="dots"></div>
 <section class="panel" id="xBox"><p>Cargando examen…</p></section>
-<style>.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px}.opt.sel{background:#2a7a4b;border-color:#8fe0ae;color:#fff}.kbd button{margin:2px;padding:6px 10px;min-width:38px}.ktabs button{margin:2px;padding:5px 9px;font-size:13px}.ktabs button.on{background:#2a7a4b;color:#fff}#tip{position:fixed;z-index:100000;background:#000d;color:#fff;border:1px solid #8dbce9;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none;display:none;max-width:240px}.step{display:flex;gap:6px;margin:5px 0;align-items:center}.step input{flex:1;margin:0}</style>
+<style>.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px}.opt.sel{background:#2a7a4b;border-color:#8fe0ae;color:#fff}.kbd button{margin:2px;padding:6px 10px;min-width:38px}.ktabs button{margin:2px;padding:5px 9px;font-size:13px}.ktabs button.on{background:#2a7a4b;color:#fff}#tip{position:fixed;z-index:100000;background:#000d;color:#fff;border:1px solid #8dbce9;border-radius:8px;padding:6px 10px;font-size:13px;pointer-events:none;display:none;max-width:240px}.step{display:flex;gap:6px;margin:5px 0;align-items:center}.step input{flex:1;margin:0}.dots{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}.dots span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid #6b93bf;background:#0a1c33;color:#cfe0f5}.dots span.ok{background:#2a7a4b;color:#fff;border-color:#8fe0ae}.dots span.cur{outline:2px solid #ffd76b}.dots span.flag{border-color:#ffd76b}html[data-theme=light] .dots span{background:#fff;color:#172b43}</style>
 <div id="tip"></div>
 <script>
 (()=>{
-const EID="__EID__", KEYS=__KEYS__;
-let P=[],i=0,t0=0,timer=null,resp=[],secs=60,focus=null,tab=Object.keys(KEYS)[0];
+const EID="__EID__", KEYS=__KEYS__, SKEY="ngx_"+EID;
+let P=[],i=0,t0=0,timer=null,resp=[],secs=60,focus=null,LANG="",KIND="materia",tab=Object.keys(KEYS)[0]||"";
 const box=document.getElementById('xBox'),tip=document.getElementById('tip');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(SKEY,JSON.stringify({i:i,resp:resp}))}catch(e){}}
+function say(t,slow){try{if(!t||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);if(LANG)u.lang=LANG;u.rate=slow?.6:.92;speechSynthesis.speak(u)}catch(e){}}
 fetch('/api/academy/examen/'+EID).then(r=>r.json()).then(d=>{
   if(d.error){box.innerHTML='<p>'+esc(d.error)+'</p>';return}
-  P=d.preguntas;secs=d.secs;document.getElementById('xTit').textContent=d.subject+' · '+d.topic;
-  resp=P.map(()=>({op:null,pasos:['']}));show();
+  P=d.preguntas;secs=d.secs;LANG=d.lang;KIND=d.kind;document.getElementById('xTit').textContent=d.subject+' · '+d.topic;
+  resp=P.map(()=>({op:null,pasos:[''],flag:false}));
+  try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s&&s.resp&&s.resp.length===P.length){resp=s.resp;i=Math.min(s.i||0,P.length-1)}}catch(e){}
+  show();
 }).catch(()=>{box.innerHTML='<p>No pude cargar el examen. Recarga la página.</p>'});
 function stop(){clearInterval(timer)}
+function dots(){
+  document.getElementById('dots').innerHTML=P.map((q,k)=>'<span data-k="'+k+'" class="'+(resp[k].op!==null?'ok ':'')+(k===i?'cur ':'')+(resp[k].flag?'flag':'')+'">'+(k+1)+'</span>').join('');
+  if(secs===0)document.querySelectorAll('#dots span').forEach(s=>{s.style.cursor='pointer';s.onclick=()=>{readSteps();i=+s.dataset.k;show()}});
+}
 function show(){
-  stop();const q=P[i];t0=Date.now();
-  const R=resp[i];
-  document.getElementById('xProg').style.width=Math.round(100*i/P.length)+'%';
-  box.innerHTML='<p class="muted">Pregunta '+(i+1)+' de '+P.length+' · nivel '+q.d+'</p><h3>'+esc(q.q)+'</h3>'+
+  stop();const q=P[i];t0=Date.now();const R=resp[i];
+  document.getElementById('xProg').style.width=Math.round(100*resp.filter(r=>r.op!==null).length/P.length)+'%';
+  const audio=(LANG&&q.a)?'<div class="row" style="margin-bottom:6px"><button type="button" id="hear">🔊 Escuchar</button><button type="button" id="hearSlow">🐢 Lento</button><details style="align-self:center"><summary>Ver el texto</summary><p>'+esc(q.a)+'</p></details></div>':'';
+  box.innerHTML='<p class="muted">Pregunta '+(i+1)+' de '+P.length+' · nivel '+q.d+'  <button type="button" id="flagB" class="ghost" style="padding:3px 9px">'+(R.flag?'⭐ Marcada':'☆ Marcar')+'</button></p><h3>'+esc(q.q)+'</h3>'+audio+
    q.o.map((o,k)=>'<button class="opt'+(R.op===k?' sel':'')+'" data-k="'+k+'"><b>'+'ABCD'[k]+')</b> '+esc(o)+'</button>').join('')+
-   '<h4>Tus pasos (opcional)</h4><div id="steps"></div><button type="button" id="addStep">+ Nuevo paso</button>'+
+   '<p class="muted" style="font-size:.8rem">Atajos: A B C D para responder · Enter o → siguiente'+(secs===0?' · ← anterior':'')+'</p>'+
+   '<h4>'+(KIND==='idioma'?'Tus notas o traducción (opcional)':'Tus pasos (opcional)')+'</h4><div id="steps"></div><button type="button" id="addStep">+ Nuevo paso</button>'+
    '<div class="ktabs" id="ktabs" style="margin-top:12px"></div><div class="kbd" id="kbd"></div>'+
-   '<div class="row" style="margin-top:14px"><button id="nx">'+(i==P.length-1?'Terminar examen':'Siguiente →')+'</button><button id="fin" style="background:#7a2a2a;color:#fff">Terminar examen ahora</button></div>';
-  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{R.op=+b.dataset.k;box.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')});
-  drawSteps();drawKeys();
+   '<div class="row" style="margin-top:14px">'+(secs===0&&i>0?'<button id="pv">← Anterior</button>':'')+'<button id="nx">'+(i==P.length-1?'Terminar examen':'Siguiente →')+'</button><button id="fin" style="background:#7a2a2a;color:#fff">Terminar examen ahora</button></div>';
+  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+  const h=document.getElementById('hear');if(h){h.onclick=()=>say(q.a,false);document.getElementById('hearSlow').onclick=()=>say(q.a,true)}
+  document.getElementById('flagB').onclick=()=>{R.flag=!R.flag;save();show()};
+  drawSteps();drawKeys();dots();save();
   document.getElementById('addStep').onclick=()=>{readSteps();R.pasos.push('');drawSteps()};
   document.getElementById('nx').onclick=next;
-  document.getElementById('fin').onclick=()=>{if(confirm('¿Terminar el examen ahora? Lo que no respondiste cuenta como incorrecto.'))finish()};
+  const pv=document.getElementById('pv');if(pv)pv.onclick=()=>{readSteps();i--;show()};
+  document.getElementById('fin').onclick=()=>{const n=resp.filter(r=>r.op===null).length;if(confirm(n?('Te faltan '+n+' preguntas sin responder. ¿Terminar el examen ahora?'):'¿Terminar el examen ahora?'))finish()};
   if(secs>0){tick();timer=setInterval(tick,500)}else document.getElementById('xTime').textContent='Sin límite';
+  if(LANG&&q.a&&!R.heard){R.heard=1;say(q.a,false)}
 }
-function tick(){const l=Math.max(0,secs-Math.floor((Date.now()-t0)/1000));document.getElementById('xTime').textContent='⏱ '+l+' s';if(l<=0){stop();next()}}
-function readSteps(){const R=resp[i];const f=[...box.querySelectorAll('#steps input')];if(f.length)R.pasos=f.map(x=>x.value)}
+function pick(k){const R=resp[i];R.op=k;box.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',+x.dataset.k===k));document.getElementById('xProg').style.width=Math.round(100*resp.filter(r=>r.op!==null).length/P.length)+'%';dots();save()}
+document.addEventListener('keydown',e=>{
+  if(!P.length||e.ctrlKey||e.metaKey||e.altKey)return;
+  const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+  const m={a:0,b:1,c:2,d:3,'1':0,'2':1,'3':2,'4':3}[e.key.toLowerCase()];
+  if(m!==undefined&&m<P[i].o.length){pick(m);return}
+  if(e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();next()}
+  else if(e.key==='ArrowLeft'&&secs===0&&i>0){readSteps();i--;show()}
+});
+function tick(){const l=Math.max(0,secs-Math.floor((Date.now()-t0)/1000));const el=document.getElementById('xTime');if(!el)return;el.textContent='⏱ '+l+' s';el.style.borderColor=l<=10?'#ff7a7a':'';if(l<=0){stop();next()}}
+function readSteps(){const R=resp[i];const f=[...box.querySelectorAll('#steps input')];if(f.length){R.pasos=f.map(x=>x.value);save()}}
 function drawSteps(){const R=resp[i];const s=document.getElementById('steps');
   s.innerHTML=R.pasos.map((p,k)=>'<div class="step"><b>'+(k+1)+'.</b><input value="'+esc(p)+'" placeholder="Escribe un paso"></div>').join('');
   s.querySelectorAll('input').forEach(x=>{x.onfocus=()=>focus=x;x.oninput=readSteps});focus=s.querySelector('input')}
 function drawKeys(){
   const tb=document.getElementById('ktabs'),kb=document.getElementById('kbd');
+  if(!tab||!KEYS[tab]){tb.innerHTML='<span class="muted">Para escribir con otro alfabeto usa el teclado de tu dispositivo.</span>';kb.innerHTML='';return}
   tb.innerHTML=Object.keys(KEYS).map(k=>'<button type="button" class="'+(k===tab?'on':'')+'" data-t="'+esc(k)+'">'+esc(k)+'</button>').join('');
   tb.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;drawKeys()});
   kb.innerHTML=KEYS[tab].map((k,j)=>'<button type="button" data-j="'+j+'">'+esc(k[0])+'</button>').join('');
@@ -4913,11 +5689,11 @@ function ins(s){const x=focus||box.querySelector('#steps input');if(!x)return;x.
 function next(){readSteps();stop();if(i>=P.length-1)finish();else{i++;show()}}
 function finish(){readSteps();stop();box.innerHTML='<p>Corrigiendo…</p>';
   fetch('/api/academy/examen/'+EID+'/terminar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({respuestas:resp})})
-   .then(r=>r.json()).then(d=>{if(d.ok)location.href='/academy/examen/'+EID+'/resultado';else box.innerHTML='<p>'+esc(d.error||'Error')+'</p>'})
+   .then(r=>r.json()).then(d=>{if(d.ok){try{localStorage.removeItem(SKEY)}catch(e){}location.href='/academy/examen/'+EID+'/resultado'}else box.innerHTML='<p>'+esc(d.error||'Error')+'</p>'})
    .catch(()=>{box.innerHTML='<p>No se pudo enviar. Revisa tu conexión y recarga.</p>'})}
 })();
 </script>'''.replace('__EID__', eid).replace('__KEYS__', teclas)
-    return ng_page('Examen', body)
+    return ng_page('Examen', body, fondo=True, calm=True)
 
 
 @app.route('/')
