@@ -66,7 +66,7 @@ app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', "GOC
 oauth = OAuth(app)
 oauth.register(name='google', server_metadata_url='https://accounts.google.com/.well-known/openid-configuration', client_kwargs={'scope': 'openid email profile'})
 
-GROQ_API_KEY = os.environ.get('GROQ_API_KEY', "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")
+GROQ_API_KEY = os.environ.get('GROQ_API_KEY', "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")
 cliente = Groq(api_key=GROQ_API_KEY)
 
 ALLOWED_EXTENSIONS = {'txt', 'py', 'js', 'html', 'css', 'md', 'json', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'}
